@@ -1,0 +1,3078 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Học Cờ Vua Thông Minh - Dành Cho Người Mới Bắt Đầu</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Inter & Be Vietnam Pro cho tiếng Việt cực đẹp -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Thư viện Chess.js để xử lý luật cờ vua chuẩn xác 100% -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+    <!-- Phosphor Icons cho giao diện hiện đại -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+
+    <style>
+        body {
+            font-family: 'Be Vietnam Pro', sans-serif;
+            background-color: #f4f6f3;
+            color: #1e293b;
+            user-select: none;
+        }
+
+        /* Tùy chỉnh bàn cờ 8x8 */
+        .board-container {
+            position: relative;
+            width: 100%;
+            max-width: 540px;
+            aspect-ratio: 1 / 1;
+            box-shadow: 0 12px 30px -5px rgba(0, 0, 0, 0.15), 0 4px 10px -2px rgba(0, 0, 0, 0.08);
+            border-radius: 12px;
+            overflow: hidden;
+            border: 4px solid #3d5a3c;
+        }
+
+        .chess-board {
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            grid-template-rows: repeat(8, 1fr);
+            width: 100%;
+            height: 100%;
+        }
+
+        .square {
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: background-color 0.15s ease;
+        }
+
+        /* Màu ô bàn cờ dịu mắt (Phong cách Chess.com Green/Cream) */
+        .square.light {
+            background-color: #eeeed2;
+        }
+        .square.dark {
+            background-color: #769656;
+        }
+
+        /* Hiệu ứng trạng thái ô */
+        .square.selected {
+            background-color: #f6f669 !important;
+        }
+        .square.last-move {
+            background-color: rgba(246, 246, 105, 0.55) !important;
+        }
+        .square.hint-from {
+            background-color: #60a5fa !important;
+        }
+        .square.hint-to {
+            background-color: #34d399 !important;
+            animation: pulseHint 1.5s infinite;
+        }
+        .square.in-check {
+            background: radial-gradient(circle, rgba(239,68,68,0.9) 0%, rgba(239,68,68,0.4) 70%, transparent 100%) !important;
+        }
+
+        @keyframes pulseHint {
+            0%, 100% { box-shadow: inset 0 0 0 4px rgba(5, 150, 105, 0.8); }
+            50% { box-shadow: inset 0 0 0 8px rgba(5, 150, 105, 0.4); }
+        }
+
+        /* Chấm tròn gợi ý nước đi hợp lệ */
+        .move-dot {
+            width: 30%;
+            height: 30%;
+            background-color: rgba(0, 0, 0, 0.18);
+            border-radius: 50%;
+            pointer-events: none;
+            transition: transform 0.15s ease;
+        }
+        .square:hover .move-dot {
+            transform: scale(1.2);
+            background-color: rgba(0, 0, 0, 0.28);
+        }
+
+        /* Vòng tròn gợi ý ăn quân */
+        .capture-ring {
+            width: 82%;
+            height: 82%;
+            border: 5px solid rgba(220, 38, 38, 0.55);
+            border-radius: 50%;
+            pointer-events: none;
+        }
+        .square:hover .capture-ring {
+            border-color: rgba(220, 38, 38, 0.85);
+            transform: scale(1.06);
+        }
+
+        /* Quân cờ SVG mượt mà */
+        .piece {
+            width: 82%;
+            height: 82%;
+            z-index: 10;
+            transition: transform 0.15s cubic-bezier(0.2, 0.8, 0.2, 1);
+            filter: drop-shadow(0 3px 3px rgba(0,0,0,0.25));
+            pointer-events: none;
+        }
+        .square:hover .piece {
+            transform: translateY(-2px) scale(1.04);
+        }
+
+        /* Ký hiệu tọa độ a-h, 1-8 */
+        .coord-rank {
+            position: absolute;
+            top: 2px;
+            left: 4px;
+            font-size: 0.7rem;
+            font-weight: 700;
+            pointer-events: none;
+            opacity: 0.85;
+        }
+        .coord-file {
+            position: absolute;
+            bottom: 1px;
+            right: 4px;
+            font-size: 0.7rem;
+            font-weight: 700;
+            pointer-events: none;
+            opacity: 0.85;
+        }
+        .light .coord-rank, .light .coord-file { color: #769656; }
+        .dark .coord-rank, .dark .coord-file { color: #eeeed2; }
+
+        /* Thanh cuộn đẹp */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        /* SVG mũi tên gợi ý overlay */
+        #arrow-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 20;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Header / Thanh điều hướng trên cùng -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-md">
+                    <i class="ph-fill ph-crown text-2xl"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg sm:text-xl text-slate-800 leading-tight">Học Cờ Vua Cùng Trợ Lý AI</h1>
+                    <p class="text-xs text-slate-500">Hiểu luật chơi & Tư duy chiến thuật từng bước</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <button id="btn-sound" onclick="toggleSound()" class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition flex items-center gap-1.5 text-sm font-medium" title="Bật/Tắt âm thanh">
+                    <i id="sound-icon" class="ph-fill ph-speaker-high text-lg text-emerald-600"></i>
+                    <span class="hidden sm:inline">Âm thanh</span>
+                </button>
+                <button onclick="openPieceGuideModal()" class="p-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition flex items-center gap-1.5 text-sm font-medium">
+                    <i class="ph-fill ph-book-open-text text-lg text-amber-600"></i>
+                    <span>Sổ tay quân cờ</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Nội dung chính -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-5 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- CỘT TRÁI: Bộ chuyển đổi 3 chế độ & Danh sách bài học / Cài đặt chế độ (3 cột trên desktop) -->
+        <aside class="lg:col-span-3 bg-white rounded-2xl shadow-sm border border-slate-200 p-4 order-2 lg:order-1 space-y-4">
+            <!-- Thanh chuyển đổi 3 Chế độ (Mode Switcher) -->
+            <div>
+                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 block mb-2">Chế độ chơi & học tập</span>
+                <div class="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-xl">
+                    <button id="tab-lesson" onclick="switchMode('lesson')" class="py-2 px-1.5 rounded-lg text-xs font-bold transition flex flex-col items-center gap-1 bg-white text-emerald-700 shadow-xs">
+                        <i class="ph-fill ph-graduation-cap text-base"></i>
+                        <span>Bài học</span>
+                    </button>
+                    <button id="tab-freeplay" onclick="switchMode('freeplay')" class="py-2 px-1.5 rounded-lg text-xs font-semibold transition flex flex-col items-center gap-1 text-slate-600 hover:text-slate-900">
+                        <i class="ph-fill ph-robot text-base"></i>
+                        <span>Đấu Máy</span>
+                    </button>
+                    <button id="tab-pvp" onclick="switchMode('pvp')" class="py-2 px-1.5 rounded-lg text-xs font-semibold transition flex flex-col items-center gap-1 text-slate-600 hover:text-slate-900">
+                        <i class="ph-fill ph-users text-base"></i>
+                        <span>2 Người</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Panel 1: Lộ trình 10 bài học -->
+            <div id="panel-lesson" class="space-y-3">
+                <div class="flex items-center justify-between">
+                    <h2 class="font-bold text-slate-800 text-sm flex items-center gap-1.5">
+                        <i class="ph-fill ph-path text-emerald-600 text-lg"></i>
+                        Lộ trình 10 bài học
+                    </h2>
+                    <span id="progress-badge" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700">0/10</span>
+                </div>
+
+                <div id="lesson-list" class="space-y-1.5 max-h-[430px] overflow-y-auto pr-1">
+                    <!-- Danh sách 10 bài học render tự động -->
+                </div>
+            </div>
+
+            <!-- Panel 2: Cài đặt Đấu với Máy + Trợ lý AI -->
+            <div id="panel-freeplay" class="hidden space-y-3">
+                <div class="p-3 rounded-xl bg-indigo-50/70 border border-indigo-100">
+                    <h3 class="font-bold text-indigo-950 text-sm flex items-center gap-1.5 mb-1">
+                        <i class="ph-fill ph-robot text-indigo-600 text-lg"></i>
+                        Đấu với Máy + Trợ lý AI
+                    </h3>
+                    <p class="text-xs text-indigo-800/80 leading-relaxed">
+                        Bạn cầm quân Trắng. Trợ lý AI sẽ phân tích từng nước đi và cảnh báo nếu bạn để treo quân.
+                    </p>
+                </div>
+
+                <div>
+                    <label class="text-xs font-bold text-slate-700 block mb-1.5">Chọn cấp độ Máy:</label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button id="ai-lvl-easy" onclick="setAiDifficulty('easy')" class="py-2 px-2.5 rounded-xl border-2 border-indigo-600 bg-indigo-50 text-indigo-900 text-xs font-bold text-center transition">
+                            🌱 Dễ (Mới học)
+                        </button>
+                        <button id="ai-lvl-medium" onclick="setAiDifficulty('medium')" class="py-2 px-2.5 rounded-xl border-2 border-slate-200 bg-white text-slate-600 hover:border-indigo-300 text-xs font-semibold text-center transition">
+                            ⚔️ Trung bình
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Panel 3: Cài đặt Chế độ 2 Người Chơi Chung Một Máy -->
+            <div id="panel-pvp" class="hidden space-y-3">
+                <div class="p-3 rounded-xl bg-amber-50/80 border border-amber-200/80">
+                    <h3 class="font-bold text-amber-950 text-sm flex items-center gap-1.5 mb-1">
+                        <i class="ph-fill ph-users text-amber-600 text-lg"></i>
+                        2 Người Chơi Chung Máy
+                    </h3>
+                    <p class="text-xs text-amber-900/80 leading-relaxed">
+                        Hai người bạn lần lượt cầm quân Trắng và Đen trên cùng một thiết bị để thi đấu và cùng học hỏi.
+                    </p>
+                </div>
+
+                <!-- Toggle Bình luận viên AI trực tiếp -->
+                <label class="flex items-center justify-between p-3 rounded-xl border border-slate-200 bg-slate-50/50 cursor-pointer hover:bg-slate-50 transition">
+                    <div>
+                        <span class="text-xs font-bold text-slate-800 block">Bình luận viên AI trực tiếp</span>
+                        <span class="text-[11px] text-slate-500">Phân tích nước đi của cả hai bên</span>
+                    </div>
+                    <input type="checkbox" id="toggle-ai-commentator" checked onchange="togglePvpSetting()" class="w-4 h-4 accent-emerald-600 rounded cursor-pointer">
+                </label>
+
+                <!-- Toggle Tự động xoay bàn cờ -->
+                <label class="flex items-center justify-between p-3 rounded-xl border border-slate-200 bg-slate-50/50 cursor-pointer hover:bg-slate-50 transition">
+                    <div>
+                        <span class="text-xs font-bold text-slate-800 block">Tự động xoay bàn cờ</span>
+                        <span class="text-[11px] text-slate-500">Xoay góc nhìn sau mỗi lượt đi</span>
+                    </div>
+                    <input type="checkbox" id="toggle-auto-flip" onchange="togglePvpSetting()" class="w-4 h-4 accent-emerald-600 rounded cursor-pointer">
+                </label>
+            </div>
+        </aside>
+
+        <!-- CỘT GIỮA: Bàn cờ 8x8 & Thanh công cụ (5 cột trên desktop) -->
+        <section class="lg:col-span-5 flex flex-col items-center order-1 lg:order-2">
+            <!-- Thanh thông tin trên bàn cờ (Lượt đi & Trạng thái) -->
+            <div class="w-full max-w-[540px] flex items-center justify-between mb-2 px-1 gap-2">
+                <div id="turn-indicator" class="flex items-center gap-2 bg-white px-3.5 py-1.5 rounded-full shadow-sm border border-slate-200 text-xs sm:text-sm font-semibold text-slate-700">
+                    <span class="w-3 h-3 rounded-full bg-white border-2 border-slate-800 inline-block"></span>
+                    <span>Lượt của Trắng</span>
+                </div>
+
+                <div id="mode-tag" class="text-xs font-semibold px-3 py-1.5 rounded-full bg-emerald-600 text-white shadow-sm truncate">
+                    Bài 1: Quân Tốt
+                </div>
+            </div>
+
+            <!-- Thanh hiển thị quân bị ăn (Phía trên bàn cờ) -->
+            <div id="captured-top-bar" class="w-full max-w-[540px] flex items-center justify-between px-2 py-1 mb-1.5 bg-white/80 rounded-lg border border-slate-200/70 min-h-[28px]">
+                <span id="top-player-label" class="text-[11px] font-bold text-slate-500">Quân Đen</span>
+                <div id="captured-by-top" class="flex items-center gap-0.5 flex-wrap"></div>
+            </div>
+
+            <!-- Bàn cờ chính -->
+            <div class="board-container" id="board-wrapper">
+                <div id="chess-board" class="chess-board"></div>
+                <!-- Lớp SVG vẽ mũi tên gợi ý -->
+                <svg id="arrow-overlay" viewBox="0 0 800 800"></svg>
+            </div>
+
+            <!-- Thanh hiển thị quân bị ăn (Phía dưới bàn cờ) -->
+            <div id="captured-bottom-bar" class="w-full max-w-[540px] flex items-center justify-between px-2 py-1 mt-1.5 bg-white/80 rounded-lg border border-slate-200/70 min-h-[28px]">
+                <span id="bottom-player-label" class="text-[11px] font-bold text-slate-600">Quân Trắng</span>
+                <div id="captured-by-bottom" class="flex items-center gap-0.5 flex-wrap"></div>
+            </div>
+
+            <!-- Thanh nút điều khiển dưới bàn cờ -->
+            <div class="w-full max-w-[540px] grid grid-cols-4 gap-2 mt-3">
+                <button onclick="showHint()" class="py-2.5 px-2 rounded-xl bg-amber-500 hover:bg-amber-600 active:scale-95 text-white font-semibold text-xs sm:text-sm shadow-sm transition flex items-center justify-center gap-1" title="Gợi ý nước đi tốt nhất">
+                    <i class="ph-fill ph-lightbulb text-base sm:text-lg"></i>
+                    <span>Gợi ý</span>
+                </button>
+                <button id="btn-undo" onclick="undoMove()" class="py-2.5 px-2 rounded-xl bg-white hover:bg-slate-50 active:scale-95 text-slate-700 border border-slate-200 font-semibold text-xs sm:text-sm shadow-sm transition flex items-center justify-center gap-1" title="Quay lại nước trước">
+                    <i class="ph-bold ph-arrow-u-up-left text-base sm:text-lg"></i>
+                    <span>Đi lại</span>
+                </button>
+                <button onclick="flipBoard()" class="py-2.5 px-2 rounded-xl bg-white hover:bg-slate-50 active:scale-95 text-slate-700 border border-slate-200 font-semibold text-xs sm:text-sm shadow-sm transition flex items-center justify-center gap-1" title="Xoay góc nhìn bàn cờ">
+                    <i class="ph-bold ph-arrows-down-up text-base sm:text-lg"></i>
+                    <span>Lật bàn</span>
+                </button>
+                <button onclick="resetCurrentMode()" class="py-2.5 px-2 rounded-xl bg-white hover:bg-slate-50 active:scale-95 text-slate-700 border border-slate-200 font-semibold text-xs sm:text-sm shadow-sm transition flex items-center justify-center gap-1" title="Chơi lại từ đầu">
+                    <i class="ph-bold ph-arrows-clockwise text-base sm:text-lg"></i>
+                    <span>Chơi lại</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- CỘT PHẢI: Khung Huấn Luyện Viên & Giải Thích Chiến Thuật (4 cột trên desktop) -->
+        <section class="lg:col-span-4 space-y-4 order-3">
+            <!-- Thẻ Mục tiêu bài học / Trạng thái ván đấu -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+                <div class="flex items-start justify-between gap-2 mb-2">
+                    <span id="card-subtitle" class="text-xs font-bold uppercase tracking-wider text-emerald-600">Mục tiêu hiện tại</span>
+                    <button id="btn-next-lesson" onclick="nextLesson()" class="hidden text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg shadow-sm transition flex items-center gap-1 animate-bounce">
+                        <span>Bài tiếp theo</span>
+                        <i class="ph-bold ph-arrow-right"></i>
+                    </button>
+                </div>
+                <h3 id="lesson-title" class="text-lg font-bold text-slate-800 mb-2">Bài 1: Quân Tốt & Kiểm soát trung tâm</h3>
+                <p id="lesson-goal" class="text-sm text-slate-600 leading-relaxed bg-slate-50 p-3 rounded-xl border border-slate-100">
+                    <!-- Nội dung mục tiêu -->
+                </p>
+            </div>
+
+            <!-- Khung Giải thích của Huấn luyện viên (Quan trọng nhất) -->
+            <div id="coach-box" class="bg-white rounded-2xl shadow-sm border-2 border-emerald-200 p-5 transition-all">
+                <div class="flex items-center gap-2.5 mb-3">
+                    <div class="w-9 h-9 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                        <i class="ph-fill ph-chalkboard-teacher text-xl"></i>
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-slate-800 text-sm">Huấn luyện viên Cờ Vua</h4>
+                        <span id="coach-status-tag" class="text-xs text-emerald-600 font-medium">Sẵn sàng hướng dẫn bạn</span>
+                    </div>
+                </div>
+
+                <!-- Nội dung giải thích chiến thuật -->
+                <div id="coach-message" class="text-sm text-slate-700 space-y-2.5 leading-relaxed">
+                    <!-- Lời giải thích chi tiết sẽ xuất hiện tại đây -->
+                </div>
+            </div>
+
+            <!-- Thẻ Thông tin quân cờ đang chọn -->
+            <div id="selected-piece-card" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 hidden">
+                <div class="flex items-center gap-3">
+                    <div id="selected-piece-icon" class="w-11 h-11 rounded-xl bg-slate-100 flex items-center justify-center p-1.5 shrink-0"></div>
+                    <div>
+                        <h5 id="selected-piece-name" class="font-bold text-slate-800 text-sm">Quân Tốt Trắng</h5>
+                        <p id="selected-piece-rule" class="text-xs text-slate-600 mt-0.5 leading-relaxed">Đi thẳng 1 ô (hoặc 2 ô ở nước đầu), ăn chéo 1 ô.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Modal Phong Cấp Quân Tốt (Khi Tốt đi tới hàng cuối) -->
+    <div id="promotion-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl text-center">
+            <h3 class="text-lg font-bold text-slate-800 mb-1">Chúc mừng! Phong cấp quân Tốt</h3>
+            <p class="text-xs text-slate-500 mb-4">Tốt đã tới cuối bàn cờ! Hãy chọn quân cờ mạnh hơn để thay thế (thường nên chọn Hậu):</p>
+            <div class="grid grid-cols-4 gap-3">
+                <button onclick="completePromotion('q')" class="p-3 rounded-xl bg-slate-50 hover:bg-emerald-50 border-2 border-slate-200 hover:border-emerald-500 flex flex-col items-center gap-1 transition">
+                    <div class="w-12 h-12" id="promo-q"></div>
+                    <span class="text-xs font-bold text-slate-700">Hậu</span>
+                </button>
+                <button onclick="completePromotion('r')" class="p-3 rounded-xl bg-slate-50 hover:bg-emerald-50 border-2 border-slate-200 hover:border-emerald-500 flex flex-col items-center gap-1 transition">
+                    <div class="w-12 h-12" id="promo-r"></div>
+                    <span class="text-xs font-bold text-slate-700">Xe</span>
+                </button>
+                <button onclick="completePromotion('b')" class="p-3 rounded-xl bg-slate-50 hover:bg-emerald-50 border-2 border-slate-200 hover:border-emerald-500 flex flex-col items-center gap-1 transition">
+                    <div class="w-12 h-12" id="promo-b"></div>
+                    <span class="text-xs font-bold text-slate-700">Tượng</span>
+                </button>
+                <button onclick="completePromotion('n')" class="p-3 rounded-xl bg-slate-50 hover:bg-emerald-50 border-2 border-slate-200 hover:border-emerald-500 flex flex-col items-center gap-1 transition">
+                    <div class="w-12 h-12" id="promo-n"></div>
+                    <span class="text-xs font-bold text-slate-700">Mã</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Sổ Tay Luật Di Chuyển & Luật Đặc Biệt -->
+    <div id="guide-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="p-5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+                <div class="flex items-center gap-2.5">
+                    <i class="ph-fill ph-book-open-text text-2xl text-emerald-600"></i>
+                    <h3 class="text-lg font-bold text-slate-800">Sổ Tay Nhanh: Quân Cờ & Luật Đặc Biệt</h3>
+                </div>
+                <button onclick="closePieceGuideModal()" class="p-1.5 rounded-lg hover:bg-slate-200 text-slate-500">
+                    <i class="ph-bold ph-x text-xl"></i>
+                </button>
+            </div>
+            <div class="p-5 overflow-y-auto space-y-3 text-sm" id="guide-modal-content">
+                <!-- Nội dung sổ tay được render tự động -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * =========================================================================
+         * 3. DỮ LIỆU LUẬT QUÂN CỜ & LỘ TRÌNH 10 BÀI HỌC (CƠ BẢN -> TÀN CUỘC)
+         * =========================================================================
+         */
+        const PIECE_INFO = {
+            p: {
+                name: 'Quân Tốt (Pawn)',
+                value: '1 điểm',
+                rule: 'Đi thẳng về phía trước 1 ô (riêng nước đi đầu tiên có thể đi 2 ô). Ăn quân đối phương theo đường chéo 1 ô phía trước. Khi đi tới hàng cuối cùng, Tốt được phong cấp thành Hậu, Xe, Tượng hoặc Mã!',
+                strategy: 'Tốt là linh hồn của bàn cờ. Hai quân Tốt ở trung tâm (cột d và e) giúp mở đường cho Tượng và Hậu xuất trận.'
+            },
+            r: {
+                name: 'Quân Xe (Rook)',
+                value: '5 điểm',
+                rule: 'Đi ngang hoặc dọc bao nhiêu ô tùy ý, miễn là không có quân nào cản đường. Không được nhảy qua đầu quân khác.',
+                strategy: 'Xe phát huy sức mạnh tối đa trên các cột mở (cột không có Tốt cản đường) và ở giai đoạn tàn cuộc.'
+            },
+            n: {
+                name: 'Quân Mã (Knight)',
+                value: '3 điểm',
+                rule: 'Di chuyển theo hình chữ L (2 ô ngang + 1 ô dọc, hoặc 2 ô dọc + 1 ô ngang). Là quân DUY NHẤT có thể nhảy qua đầu các quân khác!',
+                strategy: 'Mã mạnh nhất khi đứng ở trung tâm bàn cờ, vì từ đó nó kiểm soát tới 8 ô xung quanh.'
+            },
+            b: {
+                name: 'Quân Tượng (Bishop)',
+                value: '3 điểm',
+                rule: 'Đi theo đường chéo bao nhiêu ô tùy ý, không được nhảy qua đầu quân khác. Mỗi Tượng chỉ đi trên một màu ô suốt cả ván.',
+                strategy: 'Tượng thích bàn cờ thoáng đãng với các đường chéo dài xuyên suốt từ góc này sang góc kia.'
+            },
+            q: {
+                name: 'Quân Hậu (Queen)',
+                value: '9 điểm',
+                rule: 'Quân mạnh nhất bàn cờ! Kết hợp sức mạnh của Xe và Tượng: đi ngang, dọc và chéo bao nhiêu ô tùy ý.',
+                strategy: 'Dù rất mạnh nhưng đừng đưa Hậu ra quá sớm ở đầu trận, vì đối phương sẽ dùng các quân nhỏ hơn để đuổi đánh Hậu.'
+            },
+            k: {
+                name: 'Quân Vua (King)',
+                value: 'Vô giá',
+                rule: 'Đi 1 ô theo mọi hướng (ngang, dọc, chéo). Không bao giờ được đi vào ô đang bị đối phương kiểm soát (ô bị chiếu).',
+                strategy: 'Đầu và giữa trận phải giấu Vua an toàn ở góc (nhờ Nhập thành). Tàn cuộc khi ít quân, Vua lại trở thành chiến binh chủ lực!'
+            }
+        };
+
+        const LESSONS = [
+            // --- PHẦN 1: CƠ BẢN & KHAI CUỘC ---
+            {
+                id: 0,
+                section: 'Phần 1: Cơ bản & Khai cuộc',
+                shortTitle: '1. Quân Tốt & Phong cấp',
+                title: 'Bài 1: Quân Tốt, Ăn chéo & Phong cấp',
+                tag: 'Bài 1: Quân Tốt',
+                fen: '4k3/8/8/3p4/8/8/4P3/4K3 w - - 0 1',
+                goal: 'Bước 1: Đưa Tốt trắng ở <b>e2</b> tiến 2 ô lên <b>e4</b>. Bước 2: Ăn chéo Tốt đen ở <b>d5</b>. Bước 3: Tiến thẳng lên <b>d8</b> để Phong cấp thành Hậu!',
+                introCoach: `
+                    <p>Hãy làm quen với <b>Quân Tốt</b> và phép màu <b>Phong cấp</b>!</p>
+                    <p>👉 <b>Bước 1:</b> Click vào Tốt trắng ở ô <b>e2</b>, sau đó click vào ô <b>e4</b> (nước đầu tiên Tốt được đi 2 ô).</p>
+                    <p class="text-emerald-700 bg-emerald-50 p-2.5 rounded-lg text-xs"><b>💡 Tại sao nên đi e4?</b> Ô <b>e4</b> nằm ngay trung tâm bàn cờ, giúp mở đường cho Tượng và Hậu xuất trận!</p>
+                `,
+                defaultHint: { from: 'e2', to: 'e4', reason: 'Click Tốt ở e2 và đưa lên e4 (đi 2 ô ở nước xuất phát) để chiếm lĩnh trung tâm!' },
+                hint: { from: 'e2', to: 'e4', reason: 'Click Tốt ở e2 và đưa lên e4 (đi 2 ô ở nước xuất phát) để chiếm lĩnh trung tâm!' },
+                onMove: function(game, move, lessonState) {
+                    if (lessonState.step === 0 && move.from === 'e2' && move.to === 'e4') {
+                        lessonState.step = 1;
+                        this.hint = { from: 'e4', to: 'd5', reason: 'Tốt đi thẳng nhưng ĂN CHÉO! Hãy click Tốt ở e4 và ăn chéo Tốt đen ở d5.' };
+                        forceTurn(game, 'w');
+                        return {
+                            completed: false,
+                            coachHtml: `
+                                <p class="font-semibold text-emerald-700">✅ Tuyệt vời! Nước đi e4 rất chuẩn xác.</p>
+                                <p>👉 <b>Bước 2:</b> Tốt đi thẳng nhưng ăn chéo 1 ô. Hãy dùng Tốt ở <b>e4</b> ăn chéo Tốt đen ở <b>d5</b>!</p>
+                            `
+                        };
+                    }
+                    if (lessonState.step === 1 && move.from === 'e4' && move.to === 'd5') {
+                        lessonState.step = 2;
+                        this.hint = { from: 'd5', to: 'd6', reason: 'Đẩy Tốt tiến thẳng lên d6 để chuẩn bị hành trình Phong cấp!' };
+                        forceTurn(game, 'w');
+                        return {
+                            completed: false,
+                            coachHtml: `
+                                <p class="font-semibold text-emerald-700">✅ Ăn quân chính xác!</p>
+                                <p>👉 <b>Bước 3:</b> Bây giờ cột d đã thông thoáng, hãy đẩy Tốt từ <b>d5</b> thẳng tiến lên <b>d6 → d7 → d8</b> để hóa thân thành <b>Quân Hậu</b> quyền năng!</p>
+                            `
+                        };
+                    }
+                    if (lessonState.step === 2 && move.from === 'd5' && move.to === 'd6') {
+                        lessonState.step = 3;
+                        this.hint = { from: 'd6', to: 'd7', reason: 'Chỉ còn 2 bước nữa! Đẩy Tốt lên d7.' };
+                        forceTurn(game, 'w');
+                        return {
+                            completed: false,
+                            coachHtml: `<p class="text-emerald-700 font-semibold">👍 Rất tốt! Đẩy tiếp Tốt từ <b>d6</b> lên <b>d7</b> nào!</p>`
+                        };
+                    }
+                    if (lessonState.step === 3 && move.from === 'd6' && move.to === 'd7') {
+                        lessonState.step = 4;
+                        this.hint = { from: 'd7', to: 'd8', reason: 'Đưa Tốt chạm hàng cuối d8 và chọn Phong cấp thành Hậu!' };
+                        forceTurn(game, 'w');
+                        return {
+                            completed: false,
+                            coachHtml: `<p class="text-emerald-700 font-semibold">🔥 Áp sát hàng cuối! Đẩy Tốt lên <b>d8</b> và chọn quân <b>Hậu</b> để hoàn thành bài học!</p>`
+                        };
+                    }
+                    if (lessonState.step === 4 && move.to === 'd8') {
+                        return {
+                            completed: true,
+                            coachHtml: `
+                                <p class="font-bold text-emerald-700 text-base">🎉 Xuất sắc! Bạn đã hiểu trọn vẹn sức mạnh của Quân Tốt!</p>
+                                <p class="text-xs">Nhờ luật <b>Phong cấp</b>, một quân Tốt nhỏ bé (1 điểm) có thể biến thành Quân Hậu (9 điểm) và lật ngược thế cờ ở giai đoạn tàn cuộc!</p>
+                            `
+                        };
+                    }
+                    return {
+                        completed: false,
+                        revert: true,
+                        coachHtml: `<p class="text-amber-700">⚠️ Hãy đi theo đúng bước hướng dẫn hiện tại của bài học nhé! Bấm nút <b>Gợi ý</b> nếu bạn cần chỉ đường.</p>`
+                    };
+                }
+            },
+            {
+                id: 1,
+                section: 'Phần 1: Cơ bản & Khai cuộc',
+                shortTitle: '2. Quân Xe (Cột & Hàng)',
+                title: 'Bài 2: Quân Xe - Kiểm soát cột dọc & hàng ngang',
+                tag: 'Bài 2: Quân Xe',
+                fen: '4k3/6p1/8/8/8/8/8/R3K3 w - - 0 1',
+                goal: 'Đưa <b>Xe trắng (a1)</b> sang cột mở <b>g1</b> để ngắm bắn Tốt đen ở g7, sau đó ăn Tốt đen ở <b>g7</b>!',
+                introCoach: `
+                    <p><b>Quân Xe (5 điểm)</b> đi ngang và dọc bao nhiêu ô tùy ý miễn không bị cản đường.</p>
+                    <p>👉 <b>Bước 1:</b> Hãy đưa Xe trắng từ <b>a1</b> chạy ngang sang <b>g1</b> để kiểm soát toàn bộ cột g!</p>
+                `,
+                defaultHint: { from: 'a1', to: 'g1', reason: 'Di chuyển Xe ngang từ a1 sang g1 để chiếm cột mở g.' },
+                hint: { from: 'a1', to: 'g1', reason: 'Di chuyển Xe ngang từ a1 sang g1 để chiếm cột mở g.' },
+                onMove: function(game, move, lessonState) {
+                    if (lessonState.step === 0 && move.from === 'a1' && move.to === 'g1') {
+                        lessonState.step = 1;
+                        this.hint = { from: 'g1', to: 'g7', reason: 'Tiến Xe thẳng dọc cột g lên g7 để ăn Tốt đen và chiếu Vua!' };
+                        forceTurn(game, 'w');
+                        return {
+                            completed: false,
+                            coachHtml: `
+                                <p class="font-semibold text-emerald-700">✅ Chiếm cột mở thành công!</p>
+                                <p>👉 <b>Bước 2:</b> Bây giờ hãy đẩy Xe thẳng từ <b>g1</b> lên <b>g7</b> để ăn Tốt đen và đồng thời chiếu Vua đen!</p>
+                            `
+                        };
+                    }
+                    if (lessonState.step === 1 && move.from === 'g1' && move.to === 'g7') {
+                        return {
+                            completed: true,
+                            coachHtml: `
+                                <p class="font-bold text-emerald-700 text-base">🎉 Hoàn hảo! Xe chiếm hàng số 7 cực kỳ lợi hại!</p>
+                                <p class="text-xs"><b>Bí quyết cao thủ:</b> Đưa Xe vào hàng số 7 (hoặc hàng số 2 với quân Đen) giúp Xe vừa càn quét hàng Tốt đối phương, vừa nhốt chặt Vua địch ở hàng cuối.</p>
+                            `
+                        };
+                    }
+                    return {
+                        completed: false,
+                        revert: true,
+                        coachHtml: `<p class="text-amber-700">⚠️ Hãy làm theo hướng dẫn: ${lessonState.step === 0 ? 'Đưa Xe từ <b>a1</b> sang <b>g1</b>' : 'Đưa Xe từ <b>g1</b> lên ăn Tốt ở <b>g7</b>'}.</p>`
+                    };
+                }
+            },
+            {
+                id: 2,
+                section: 'Phần 1: Cơ bản & Khai cuộc',
+                shortTitle: '3. Quân Tượng (Đường chéo)',
+                title: 'Bài 3: Quân Tượng - Sức mạnh đường chéo',
+                tag: 'Bài 3: Quân Tượng',
+                fen: '4k3/6p1/8/8/8/2B5/8/4K3 w - - 0 1',
+                goal: 'Dùng <b>Tượng trắng (c3)</b> đi xuyên đường chéo để ăn Tốt đen ở <b>g7</b>!',
+                introCoach: `
+                    <p><b>Quân Tượng (3 điểm)</b> di chuyển theo đường chéo bao nhiêu ô tùy ý và luôn đứng trên một màu ô duy nhất suốt cả ván.</p>
+                    <p>👉 <b>Nhiệm vụ:</b> Click vào Tượng ô trắng ở <b>c3</b> và phóng theo đường chéo lên ăn Tốt đen ở <b>g7</b>!</p>
+                `,
+                defaultHint: { from: 'c3', to: 'g7', reason: 'Chọn Tượng trắng ở c3 và đi chéo một mạch lên g7.' },
+                hint: { from: 'c3', to: 'g7', reason: 'Chọn Tượng trắng ở c3 và đi chéo một mạch lên g7.' },
+                onMove: function(game, move) {
+                    if (move.from === 'c3' && move.to === 'g7') {
+                        return {
+                            completed: true,
+                            coachHtml: `
+                                <p class="font-bold text-emerald-700 text-base">🎉 Tuyệt vời! Cú bắn tỉa đường chéo chuẩn xác!</p>
+                                <p class="text-xs"><b>Lưu ý khi chơi Tượng:</b> Đừng nhốt Tượng sau lưng các quân Tốt cùng màu ô với nó. Hãy mở đường chéo để Tượng kiểm soát từ xa!</p>
+                            `
+                        };
+                    }
+                    return {
+                        completed: false,
+                        revert: true,
+                        coachHtml: `<p class="text-amber-700">⚠️ Hãy click vào <b>Tượng trắng ở c3</b> và di chuyển chéo lên ăn Tốt đen ở <b>g7</b> nhé!</p>`
+                    };
+                }
+            },
+            {
+                id: 3,
+                section: 'Phần 1: Cơ bản & Khai cuộc',
+                shortTitle: '4. Quân Mã (Bước nhảy chữ L)',
+                title: 'Bài 4: Quân Mã - Bước nhảy chữ L độc đáo',
+                tag: 'Bài 4: Quân Mã',
+                fen: '4k3/8/8/4q3/8/8/2PPP3/3NK3 w - - 0 1',
+                goal: 'Nhảy Mã trắng (d1) qua đầu hàng Tốt lên <b>c3</b> (hoặc <b>e3</b>), sau đó nhảy tiếp ăn sống Hậu đen ở <b>e5</b>!',
+                introCoach: `
+                    <p><b>Quân Mã (3 điểm)</b> đi hình chữ L (2 ô ngang + 1 ô dọc, hoặc ngược lại) và là quân <b>duy nhất nhảy qua đầu quân khác</b> được!</p>
+                    <p>👉 <b>Bước 1:</b> Nhảy Mã từ <b>d1</b> qua đầu hàng Tốt lên <b>c3</b>!</p>
+                `,
+                defaultHint: { from: 'd1', to: 'c3', reason: 'Chọn Mã trắng ở d1 và nhảy hình chữ L lên c3.' },
+                hint: { from: 'd1', to: 'c3', reason: 'Chọn Mã trắng ở d1 và nhảy hình chữ L lên c3.' },
+                onMove: function(game, move, lessonState) {
+                    if (lessonState.step === 0 && move.from === 'd1' && (move.to === 'c3' || move.to === 'e3')) {
+                        lessonState.step = 1;
+                        const curSq = move.to;
+                        this.hint = { from: curSq, to: 'e5', reason: `Từ ${curSq}, Mã tạo hình chữ L tới đúng ô e5 để bắt Hậu đen!` };
+                        forceTurn(game, 'w');
+                        return {
+                            completed: false,
+                            coachHtml: `
+                                <p class="font-semibold text-emerald-700">✅ Cú nhảy qua đầu ngoạn mục!</p>
+                                <p>👉 <b>Bước 2:</b> Từ <b>${curSq}</b>, hãy nhảy chữ L tới <b>e5</b> để bắt sống Hậu đen (9 điểm)!</p>
+                            `
+                        };
+                    }
+                    if (lessonState.step === 1 && move.to === 'e5') {
+                        return {
+                            completed: true,
+                            coachHtml: `
+                                <p class="font-bold text-emerald-700 text-base">🎉 Bắt sống Hậu bằng Quân Mã!</p>
+                                <p class="text-xs"><b>Mẹo hay:</b> Hậu không thể đi hình chữ L, nên khi Mã tấn công Hậu, Hậu không bao giờ tự ăn lại Mã được!</p>
+                            `
+                        };
+                    }
+                    return {
+                        completed: false,
+                        revert: true,
+                        coachHtml: `<p class="text-amber-700">⚠️ Hãy đi theo hình chữ L: ${lessonState.step === 0 ? 'Nhảy Mã <b>d1 → c3</b>' : 'Nhảy Mã tới <b>e5</b> bắt Hậu'}.</p>`
+                    };
+                }
+            },
+            {
+                id: 4,
+                section: 'Phần 1: Cơ bản & Khai cuộc',
+                shortTitle: '5. Quân Hậu quyền năng',
+                title: 'Bài 5: Quân Hậu - Quân cờ quyền năng nhất',
+                tag: 'Bài 5: Quân Hậu',
+                fen: '4k3/8/8/8/4r3/8/8/1Q2K3 w - - 0 1',
+                goal: 'Vua trắng (e1) đang bị Xe đen (e4) <b>CHIẾU</b>! Hãy dùng <b>Hậu trắng (b1)</b> đi đường chéo ăn ngay Xe đen ở <b>e4</b>!',
+                introCoach: `
+                    <p class="text-red-600 font-semibold">🚨 Báo động! Vua trắng đang bị Xe đen chiếu thẳng mặt!</p>
+                    <p><b>Quân Hậu (9 điểm)</b> kết hợp sức mạnh của cả Xe và Tượng. Hãy dùng Hậu <b>b1</b> đi chéo lên ăn ngay Xe đen ở <b>e4</b> để cứu Vua!</p>
+                `,
+                defaultHint: { from: 'b1', to: 'e4', reason: 'Chọn Hậu trắng ở b1 và đi chéo một mạch lên e4 ăn Xe đen!' },
+                hint: { from: 'b1', to: 'e4', reason: 'Chọn Hậu trắng ở b1 và đi chéo một mạch lên e4 ăn Xe đen!' },
+                onMove: function(game, move) {
+                    if (move.from === 'b1' && move.to === 'e4') {
+                        return {
+                            completed: true,
+                            coachHtml: `
+                                <p class="font-bold text-emerald-700 text-base">🎉 Tuyệt vời! Giải chiếu bằng cách tiêu diệt quân tấn công!</p>
+                                <p class="text-xs"><b>Ghi nhớ 3 cách thoát chiếu (ABC):</b> <b>A</b>n quân đang chiếu, <b>B</b>ịt đường chiếu, hoặc <b>C</b>hạy Vua sang ô an toàn.</p>
+                            `
+                        };
+                    }
+                    return {
+                        completed: false,
+                        revert: true,
+                        coachHtml: `<p class="text-amber-700">⚠️ Bạn có thể ăn luôn Xe đen đang chiếu Vua! Hãy click <b>Hậu trắng ở b1</b> và ăn Xe đen ở <b>e4</b>.</p>`
+                    };
+                }
+            },
+            {
+                id: 5,
+                section: 'Phần 1: Cơ bản & Khai cuộc',
+                shortTitle: '6. Vua & Nhập thành an toàn',
+                title: 'Bài 6: Quân Vua & Tuyệt chiêu Nhập thành',
+                tag: 'Bài 6: Nhập thành',
+                fen: 'r3k2r/pppppppp/8/8/8/8/PPPPPPPP/R3K2R w KQkq - 0 1',
+                goal: 'Thực hiện nước đi đặc biệt <b>Nhập thành cánh Vua</b>: Click Vua trắng ở <b>e1</b> và di chuyển sang 2 ô tới <b>g1</b>!',
+                introCoach: `
+                    <p><b>Nhập thành (Castling)</b> là nước đi duy nhất trong cờ vua cho phép bạn đi <b>2 quân cùng một lúc</b> (Vua và Xe)!</p>
+                    <p>👉 <b>Cách làm:</b> Click vào <b>Vua trắng ở e1</b>, sau đó click sang phải 2 ô tới <b>g1</b>. Xe ở h1 sẽ tự động nhảy qua đầu Vua sang f1!</p>
+                    <p class="text-emerald-700 bg-emerald-50 p-2 rounded-lg text-xs"><b>💡 Vì sao phải Nhập thành?</b> Đưa Vua rời khỏi trung tâm nguy hiểm vào góc an toàn, đồng thời đưa Xe vào trung tâm tham chiến.</p>
+                `,
+                defaultHint: { from: 'e1', to: 'g1', reason: 'Click Vua trắng ở e1 và chọn ô g1 để thực hiện Nhập thành cánh Vua!' },
+                hint: { from: 'e1', to: 'g1', reason: 'Click Vua trắng ở e1 và chọn ô g1 để thực hiện Nhập thành cánh Vua!' },
+                onMove: function(game, move) {
+                    if (move.flags.includes('k') || move.flags.includes('q')) {
+                        return {
+                            completed: true,
+                            coachHtml: `
+                                <p class="font-bold text-emerald-700 text-base">🎉 Nhập thành thành công! Vua đã vào pháo đài an toàn!</p>
+                                <p class="text-xs"><b>Điều kiện Nhập thành:</b> Vua và Xe chưa từng di chuyển, giữa chúng không có quân cản, và Vua không đang bị chiếu (cũng không đi qua ô bị chiếu).</p>
+                            `
+                        };
+                    }
+                    return {
+                        completed: false,
+                        revert: true,
+                        coachHtml: `<p class="text-amber-700">⚠️ Hãy click vào <b>Vua trắng ở e1</b> và chọn ô <b>g1</b> (đi 2 ô sang phải) để Nhập thành nhé!</p>`
+                    };
+                }
+            },
+            {
+                id: 6,
+                section: 'Phần 1: Cơ bản & Khai cuộc',
+                shortTitle: '7. Khai cuộc: e4 & Nf3',
+                title: 'Bài 7: Nguyên tắc Khai cuộc (Chiếm trung tâm)',
+                tag: 'Bài 7: Khai cuộc',
+                fen: 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2',
+                goal: 'Trắng đã đi e4, Đen đáp e5. Hãy phát triển <b>Mã cánh Vua (g1)</b> lên <b>f3</b> để vừa phát triển quân vừa tấn công Tốt đen ở e5!',
+                introCoach: `
+                    <p>Trong 10 nước đầu tiên (Khai cuộc), hãy ưu tiên <b>chiếm trung tâm</b> và <b>phát triển Mã, Tượng</b> lên trước khi đưa Hậu ra.</p>
+                    <p>👉 <b>Thực hành:</b> Đưa <b>Mã trắng ở g1</b> lên ô <b>f3</b>!</p>
+                `,
+                defaultHint: { from: 'g1', to: 'f3', reason: 'Đưa Mã g1 lên f3: Vừa kiểm soát trung tâm, vừa tấn công Tốt đen ở e5!' },
+                hint: { from: 'g1', to: 'f3', reason: 'Đưa Mã g1 lên f3: Vừa kiểm soát trung tâm, vừa tấn công Tốt đen ở e5!' },
+                onMove: function(game, move) {
+                    if (move.from === 'g1' && move.to === 'f3') {
+                        return {
+                            completed: true,
+                            coachHtml: `
+                                <p class="font-bold text-emerald-700 text-base">🎉 Nước khai cuộc kinh điển (1.e4 e5 2.Nf3)!</p>
+                                <p class="text-xs">Nước đi này đạt 3 mục đích cùng lúc: (1) Đưa Mã vào trung tâm, (2) Tấn công Tốt e5 ép Đen phòng thủ, (3) Dọn đường cho Vua chuẩn bị Nhập thành!</p>
+                            `
+                        };
+                    }
+                    return {
+                        completed: false,
+                        revert: true,
+                        coachHtml: `<p class="text-amber-700">⚠️ Hãy đưa <b>Mã trắng ở g1</b> lên ô <b>f3</b> để phát triển quân kết hợp tấn công nhé!</p>`
+                    };
+                }
+            },
+
+            // --- PHẦN 2: BÀI HỌC TÀN CUỘC (ENDGAME) ---
+            {
+                id: 7,
+                section: 'Phần 2: Kỹ thuật Tàn cuộc',
+                shortTitle: '8. Tàn cuộc: Vua + Hậu chiếu bí',
+                title: 'Bài 8: Tàn cuộc Vua + Hậu chiếu bí Vua đơn độc',
+                tag: 'Tàn cuộc 1: Vua + Hậu',
+                fen: '7k/8/5K2/8/8/8/3Q4/8 w - - 0 1',
+                goal: 'Vua đen đang bị ép sát góc <b>h8</b>, Vua trắng ở <b>f6</b> đã khóa hết lối thoát. Hãy đưa <b>Hậu trắng (d2)</b> tới <b>g7</b> (hoặc <b>h2</b>/<b>d8</b>) để Chiếu Bí!',
+                introCoach: `
+                    <p>Chào mừng bạn đến với <b>Phần Tàn cuộc</b>! Khi đối phương chỉ còn Vua đơn độc, quy tắc vàng là: <b>Dùng Hậu và Vua phối hợp dồn Vua địch vào sát mép bàn cờ</b>.</p>
+                    <p>👉 <b>Nhiệm vụ:</b> Nhìn Vua đen ở <b>h8</b> — Vua trắng ở <b>f6</b> đã chặn ô g7 và g8! Hãy đưa <b>Hậu từ d2 lên g7</b> (được Vua trắng bảo vệ) để Chiếu Bí ngay lập tức!</p>
+                    <p class="text-amber-700 bg-amber-50 p-2 rounded-lg text-xs"><b>⚠️ Cảnh báo hòa cờ Pat:</b> Khi dồn Vua bằng Hậu, luôn chừa cho Vua địch ít nhất 1 ô đi cho tới khi tung đòn chiếu bí, nếu không sẽ bị Hòa cờ Pat!</p>
+                `,
+                defaultHint: { from: 'd2', to: 'g7', reason: 'Đưa Hậu từ d2 lên g7: Vua trắng ở f6 bảo vệ Hậu nên Vua đen không thể ăn Hậu, Chiếu Bí!' },
+                hint: { from: 'd2', to: 'g7', reason: 'Đưa Hậu từ d2 lên g7: Vua trắng ở f6 bảo vệ Hậu nên Vua đen không thể ăn Hậu, Chiếu Bí!' },
+                onMove: function(game, move) {
+                    if (game.in_checkmate()) {
+                        return {
+                            completed: true,
+                            coachHtml: `
+                                <p class="font-bold text-emerald-700 text-base">🏆 CHIẾU BÍ HOÀN HẢO! Đòn "Nụ hôn thần chết"!</p>
+                                <p class="text-xs"><b>Tại sao nước này thắng ngay?</b> Hậu đứng sát mặt Vua đen (g7) để khóa mọi ô xung quanh, đồng thời được Vua trắng (f6) đứng ngay phía sau bảo vệ nên Vua đen không thể ăn Hậu!</p>
+                            `
+                        };
+                    }
+                    if (game.in_stalemate()) {
+                        return {
+                            completed: false,
+                            revert: true,
+                            coachHtml: `<p class="text-red-600 font-semibold">⚠️ Ôi! Bị Hòa cờ Pat (Stalemate) rồi! Vua đen không bị chiếu nhưng hết ô đi. Hãy thử lại và đưa Hậu lên <b>g7</b> để chiếu bí nhé!</p>`
+                        };
+                    }
+                    return {
+                        completed: false,
+                        revert: true,
+                        coachHtml: `<p class="text-amber-700">⚠️ Chưa chiếu bí được! Hãy đưa <b>Hậu trắng (d2)</b> lên ô <b>g7</b> (nơi có Vua trắng f6 bảo vệ) để kết thúc ván đấu!</p>`
+                    };
+                }
+            },
+            {
+                id: 8,
+                section: 'Phần 2: Kỹ thuật Tàn cuộc',
+                shortTitle: '9. Tàn cuộc: Vua + Xe chiếu bí',
+                title: 'Bài 9: Tàn cuộc Vua + Xe chiếu bí Vua đơn độc',
+                tag: 'Tàn cuộc 2: Vua + Xe',
+                fen: '4k3/8/4K3/8/8/8/8/R7 w - - 0 1',
+                goal: 'Hai Vua đang đứng đối diện nhau (<b>e6 đối đầu e8</b> — gọi là Thế Đối Vua). Hãy đưa <b>Xe trắng (a1)</b> thẳng lên <b>a8</b> để Chiếu Bí!',
+                introCoach: `
+                    <p>Khác với Hậu, <b>Quân Xe</b> không thể tự ép Vua địch vào góc một mình mà <b>bắt buộc phải có Vua nhà đứng đối diện (cách 1 ô)</b> để khóa đường thoát của Vua địch.</p>
+                    <p>👉 <b>Quan sát:</b> Vua trắng ở <b>e6</b> đang khóa chặt 3 ô d7, e7, f7 trước mặt Vua đen <b>e8</b>! Hãy đưa <b>Xe trắng từ a1 thẳng lên a8</b> để chiếu bí toàn bộ hàng 8!</p>
+                `,
+                defaultHint: { from: 'a1', to: 'a8', reason: 'Đưa Xe từ a1 lên a8: Xe chiếu ngang hàng 8, còn Vua trắng e6 chặn toàn bộ hàng 7!' },
+                hint: { from: 'a1', to: 'a8', reason: 'Đưa Xe từ a1 lên a8: Xe chiếu ngang hàng 8, còn Vua trắng e6 chặn toàn bộ hàng 7!' },
+                onMove: function(game, move) {
+                    if (game.in_checkmate()) {
+                        return {
+                            completed: true,
+                            coachHtml: `
+                                <p class="font-bold text-emerald-700 text-base">🏆 CHIẾU BÍ BẰNG VUA + XE!</p>
+                                <p class="text-xs"><b>Công thức ghi nhớ:</b> (1) Dùng Xe cắt ngang từng hàng để dồn Vua địch lên hàng cuối. (2) Đưa Vua mình đứng đối diện Vua địch (cách 1 ô). (3) Kéo Xe lên hàng cuối chiếu bí!</p>
+                            `
+                        };
+                    }
+                    return {
+                        completed: false,
+                        revert: true,
+                        coachHtml: `<p class="text-amber-700">⚠️ Thế trận đã chín muồi rồi! Hãy kéo <b>Xe trắng ở a1</b> thẳng lên <b>a8</b> để tung đòn Chiếu Bí nhé!</p>`
+                    };
+                }
+            },
+            {
+                id: 9,
+                section: 'Phần 2: Kỹ thuật Tàn cuộc',
+                shortTitle: '10. Vua + Tốt: Thế Đối Vua',
+                title: 'Bài 10: Tàn cuộc Vua + Tốt & Thế Đối Vua (Opposition)',
+                tag: 'Tàn cuộc 3: Vua + Tốt',
+                fen: '4k3/8/4K3/4P3/8/8/8/8 w - - 0 1',
+                goal: 'Trong tàn cuộc Vua + Tốt, <b>Vua phải đi mở đường trước Tốt</b>! Hãy đưa Vua trắng (e6) sang <b>d7</b> (hoặc <b>f7</b>) để giành thế Đối Vua và mở đường cho Tốt e5 phong cấp!',
+                introCoach: `
+                    <p>Đây là bài học tàn cuộc quan trọng nhất cho người mới: <b>Quy tắc dẫn Vua mở đường</b>!</p>
+                    <p>Nếu bạn vội đẩy Tốt lên e6 ngay, Vua đen sẽ đứng chắn trước mặt Tốt và bạn sẽ bị <b>Hòa cờ</b>! Thay vào đó, hãy đưa <b>Vua trắng (e6) sang d7 (hoặc f7)</b> để kiểm soát ô phong cấp <b>e8</b>!</p>
+                    <p>👉 <b>Bước 1:</b> Đưa Vua trắng từ <b>e6</b> tiến chéo lên <b>d7</b> (hoặc <b>f7</b>)!</p>
+                `,
+                defaultHint: { from: 'e6', to: 'd7', reason: 'Đưa Vua trắng lên d7 để kiểm soát trực tiếp ô phong cấp e8 và đẩy Vua đen ra xa!' },
+                hint: { from: 'e6', to: 'd7', reason: 'Đưa Vua trắng lên d7 để kiểm soát trực tiếp ô phong cấp e8 và đẩy Vua đen ra xa!' },
+                onMove: function(game, move, lessonState) {
+                    if (lessonState.step === 0) {
+                        if (move.from === 'e6' && (move.to === 'd7' || move.to === 'f7')) {
+                            lessonState.step = 1;
+                            // Mô phỏng Vua đen buộc phải dạt sang bên (ví dụ e8 -> f7 nếu trắng đi d7, hoặc d7 nếu trắng đi f7)
+                            const blackEscape = move.to === 'd7' ? 'f7' : 'd7';
+                            setTimeout(() => {
+                                game.move({ from: 'e8', to: blackEscape });
+                                lastMove = { from: 'e8', to: blackEscape };
+                                playSound('move');
+                                renderBoard();
+                            }, 450);
+
+                            this.hint = { from: 'e5', to: 'e6', reason: 'Vua trắng đã bảo vệ trọn hành lang e6-e7-e8! Giờ hãy đẩy Tốt e5 lên e6!' };
+                            return {
+                                completed: false,
+                                coachHtml: `
+                                    <p class="font-semibold text-emerald-700">✅ Nước đi chuẩn đại kiện tướng!</p>
+                                    <p>Vì Vua trắng ở <b>${move.to}</b> đã chiếm lĩnh các ô then chốt, Vua đen buộc phải dạt sang <b>${blackEscape}</b> nhường đường.</p>
+                                    <p>👉 <b>Bước 2:</b> Bây giờ hãy đẩy Tốt trắng từ <b>e5</b> tiến thẳng lên <b>e6 → e7 → e8</b> để Phong cấp Hậu!</p>
+                                `
+                            };
+                        } else if (move.from === 'e5' && move.to === 'e6') {
+                            return {
+                                completed: false,
+                                revert: true,
+                                coachHtml: `<p class="text-red-600 font-semibold">⚠️ Sai lầm kinh điển! Nếu đẩy Tốt e6 ngay, Vua đen đứng ở e8 sẽ ép vào thế Hòa cờ Pat hoặc chặn đứng Tốt. Hãy đưa <b>Vua trắng (e6) sang d7 hoặc f7</b> mở đường trước!</p>`
+                            };
+                        }
+                    }
+                    if (lessonState.step === 1 && move.from === 'e5' && move.to === 'e6') {
+                        lessonState.step = 2;
+                        setTimeout(() => {
+                            const escapeSq = game.get('f7') ? 'g8' : 'c8';
+                            const fromSq = game.get('f7') ? 'f7' : 'd7';
+                            game.move({ from: fromSq, to: escapeSq });
+                            lastMove = { from: fromSq, to: escapeSq };
+                            playSound('move');
+                            renderBoard();
+                        }, 450);
+                        this.hint = { from: 'e6', to: 'e7', reason: 'Đẩy tiếp Tốt lên e7!' };
+                        return {
+                            completed: false,
+                            coachHtml: `<p class="text-emerald-700 font-semibold">👍 Chính xác! Vua đen không thể ngăn cản nữa. Đẩy tiếp Tốt lên <b>e7</b> nào!</p>`
+                        };
+                    }
+                    if (lessonState.step === 2 && move.from === 'e6' && move.to === 'e7') {
+                        lessonState.step = 3;
+                        setTimeout(() => {
+                            const fromSq = game.get('g8') ? 'g8' : 'c8';
+                            const toSq = fromSq === 'g8' ? 'f7' : 'd7';
+                            game.move({ from: fromSq, to: toSq });
+                            lastMove = { from: fromSq, to: toSq };
+                            playSound('move');
+                            renderBoard();
+                        }, 450);
+                        this.hint = { from: 'e7', to: 'e8', reason: 'Đưa Tốt chạm ô e8 để phong cấp thành Hậu!' };
+                        return {
+                            completed: false,
+                            coachHtml: `<p class="text-emerald-700 font-semibold">🔥 Chỉ 1 bước nữa! Đưa Tốt lên <b>e8</b> và chọn <b>Hậu</b> để chiến thắng!</p>`
+                        };
+                    }
+                    if (lessonState.step === 3 && move.to === 'e8') {
+                        return {
+                            completed: true,
+                            coachHtml: `
+                                <p class="font-bold text-emerald-700 text-base">🏆 CHÚC MỪNG! BẠN ĐÃ HOÀN THÀNH TOÀN BỘ 10 BÀI HỌC!</p>
+                                <p class="text-xs">Bạn đã nắm vững từ cách đi quân cơ bản, khai cuộc, cho tới các đòn tàn cuộc Vua+Hậu, Vua+Xe và Vua+Tốt. Hãy thử sức ngay ở chế độ <b>Đấu Máy</b> hoặc rủ bạn bè chơi ở chế độ <b>2 Người</b> nhé!</p>
+                            `
+                        };
+                    }
+                    return {
+                        completed: false,
+                        revert: true,
+                        coachHtml: `<p class="text-amber-700">⚠️ Hãy làm theo từng bước hướng dẫn hoặc bấm nút <b>Gợi ý</b> màu vàng bên dưới nhé!</p>`
+                    };
+                }
+            }
+        ];
+
+        /**
+         * =========================================================================
+         * 4. TRẠNG THÁI ỨNG DỤNG & QUẢN LÝ 3 CHẾ ĐỘ CHƠI
+         * =========================================================================
+         */
+        let chess = new Chess();
+        let currentMode = 'lesson'; // 'lesson' | 'freeplay' | 'pvp'
+        let currentLessonIdx = 0;
+        let completedLessons = new Set();
+        let lessonState = { step: 0 };
+
+        let aiDifficulty = 'easy'; // 'easy' | 'medium'
+        let boardOrientation = 'w'; // 'w' (Trắng ở dưới) | 'b' (Đen ở dưới)
+        let pvpAiCommentator = true;
+        let pvpAutoFlip = false;
+
+        let selectedSquare = null;
+        let validMovesForSelected = [];
+        let lastMove = null;
+        let hintSquares = null; // { from: 'e2', to: 'e4' }
+        let pendingPromotion = null; // { from, to }
+        let isAiThinking = false;
+
+        // Giá trị quân cờ dùng cho AI & Phân tích chiến thuật
+        const PIECE_VALUES = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 20000 };
+        const CENTER_SQUARES = ['d4', 'e4', 'd5', 'e5'];
+        const EXTENDED_CENTER = ['c3', 'd3', 'e3', 'f3', 'c4', 'f4', 'c5', 'f5', 'c6', 'd6', 'e6', 'f6'];
+
+        // Bảng điểm vị trí cơ bản cho cấp độ AI Trung bình
+        const PST_PAWN = [
+            [0,  0,  0,  0,  0,  0,  0,  0],
+            [50, 50, 50, 50, 50, 50, 50, 50],
+            [10, 10, 20, 30, 30, 20, 10, 10],
+            [5,  5, 10, 25, 25, 10,  5,  5],
+            [0,  0,  0, 20, 20,  0,  0,  0],
+            [5, -5,-10,  0,  0,-10, -5,  5],
+            [5, 10, 10,-20,-20, 10, 10,  5],
+            [0,  0,  0,  0,  0,  0,  0,  0]
+        ];
+        const PST_KNIGHT = [
+            [-50,-40,-30,-30,-30,-30,-40,-50],
+            [-40,-20,  0,  0,  0,  0,-20,-40],
+            [-30,  0, 10, 15, 15, 10,  0,-30],
+            [-30,  5, 15, 20, 20, 15,  5,-30],
+            [-30,  0, 15, 20, 20, 15,  0,-30],
+            [-30,  5, 10, 15, 15, 10,  5,-30],
+            [-40,-20,  0,  5,  5,  0,-20,-40],
+            [-50,-40,-30,-30,-30,-30,-40,-50]
+        ];
+
+        function forceTurn(gameInstance, color) {
+            let tokens = gameInstance.fen().split(' ');
+            tokens[1] = color;
+            tokens[3] = '-';
+            gameInstance.load(tokens.join(' '));
+        }
+
+        /**
+         * =========================================================================
+         * 5. KHỞI TẠO & CHUYỂN ĐỔI 3 CHẾ ĐỘ (BÀI HỌC / ĐẤU MÁY / 2 NGƯỜI)
+         * =========================================================================
+         */
+        function initApp() {
+            renderLessonSidebar();
+            renderPieceGuideModal();
+            setupPromotionIcons();
+            loadLesson(0);
+        }
+
+        function setupPromotionIcons() {
+            ['q', 'r', 'b', 'n'].forEach(p => {
+                document.getElementById(`promo-${p}`).innerHTML = PIECE_SVGS['w' + p.toUpperCase()];
+            });
+        }
+
+        function updatePromotionModalIcons(color) {
+            const prefix = color === 'w' ? 'w' : 'b';
+            ['q', 'r', 'b', 'n'].forEach(p => {
+                document.getElementById(`promo-${p}`).innerHTML = PIECE_SVGS[prefix + p.toUpperCase()];
+            });
+        }
+
+        function switchMode(mode) {
+            playSound('move');
+            currentMode = mode;
+
+            // Cập nhật giao diện 3 nút tab
+            const tabs = {
+                lesson: document.getElementById('tab-lesson'),
+                freeplay: document.getElementById('tab-freeplay'),
+                pvp: document.getElementById('tab-pvp')
+            };
+            const panels = {
+                lesson: document.getElementById('panel-lesson'),
+                freeplay: document.getElementById('panel-freeplay'),
+                pvp: document.getElementById('panel-pvp')
+            };
+
+            Object.keys(tabs).forEach(k => {
+                if (k === mode) {
+                    tabs[k].className = 'py-2 px-1.5 rounded-lg text-xs font-bold transition flex flex-col items-center gap-1 bg-white text-emerald-700 shadow-xs';
+                    panels[k].classList.remove('hidden');
+                } else {
+                    tabs[k].className = 'py-2 px-1.5 rounded-lg text-xs font-semibold transition flex flex-col items-center gap-1 text-slate-600 hover:text-slate-900';
+                    panels[k].classList.add('hidden');
+                }
+            });
+
+            if (mode === 'lesson') {
+                boardOrientation = 'w';
+                loadLesson(currentLessonIdx);
+            } else if (mode === 'freeplay') {
+                boardOrientation = 'w';
+                startFreePlay();
+            } else if (mode === 'pvp') {
+                boardOrientation = 'w';
+                startPvPMode();
+            }
+        }
+
+        function setAiDifficulty(level) {
+            aiDifficulty = level;
+            playSound('move');
+            const easyBtn = document.getElementById('ai-lvl-easy');
+            const medBtn = document.getElementById('ai-lvl-medium');
+
+            if (level === 'easy') {
+                easyBtn.className = 'py-2 px-2.5 rounded-xl border-2 border-indigo-600 bg-indigo-50 text-indigo-900 text-xs font-bold text-center transition';
+                medBtn.className = 'py-2 px-2.5 rounded-xl border-2 border-slate-200 bg-white text-slate-600 hover:border-indigo-300 text-xs font-semibold text-center transition';
+            } else {
+                medBtn.className = 'py-2 px-2.5 rounded-xl border-2 border-indigo-600 bg-indigo-50 text-indigo-900 text-xs font-bold text-center transition';
+                easyBtn.className = 'py-2 px-2.5 rounded-xl border-2 border-slate-200 bg-white text-slate-600 hover:border-indigo-300 text-xs font-semibold text-center transition';
+            }
+
+            if (currentMode === 'freeplay') {
+                startFreePlay();
+            }
+        }
+
+        function togglePvpSetting() {
+            pvpAiCommentator = document.getElementById('toggle-ai-commentator').checked;
+            pvpAutoFlip = document.getElementById('toggle-auto-flip').checked;
+            if (currentMode === 'pvp') {
+                if (pvpAutoFlip) {
+                    boardOrientation = chess.turn();
+                    renderBoard();
+                }
+                document.getElementById('coach-status-tag').textContent = pvpAiCommentator
+                    ? 'Bình luận viên AI đang bật'
+                    : 'Bình luận viên AI đang tắt';
+            }
+        }
+
+        function renderLessonSidebar() {
+            const listEl = document.getElementById('lesson-list');
+            listEl.innerHTML = '';
+
+            let lastSection = '';
+            LESSONS.forEach((lesson, idx) => {
+                if (lesson.section !== lastSection) {
+                    lastSection = lesson.section;
+                    const secHeader = document.createElement('div');
+                    secHeader.className = 'text-[11px] font-bold uppercase tracking-wider text-slate-400 pt-2 pb-1 px-1';
+                    secHeader.textContent = lesson.section;
+                    listEl.appendChild(secHeader);
+                }
+
+                const isDone = completedLessons.has(idx);
+                const isActive = (currentMode === 'lesson' && currentLessonIdx === idx);
+
+                const btn = document.createElement('button');
+                btn.onclick = () => {
+                    if (currentMode !== 'lesson') switchMode('lesson');
+                    loadLesson(idx);
+                };
+                btn.className = `w-full text-left px-3 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all flex items-center justify-between gap-2 border ${
+                    isActive
+                        ? 'bg-emerald-50 border-emerald-500 text-emerald-900 font-bold shadow-xs'
+                        : 'bg-white border-slate-100 hover:bg-slate-50 text-slate-700'
+                }`;
+
+                btn.innerHTML = `
+                    <span class="truncate">${lesson.shortTitle}</span>
+                    ${isDone
+                        ? '<i class="ph-fill ph-check-circle text-emerald-600 text-lg shrink-0"></i>'
+                        : `<span class="w-5 h-5 rounded-full text-[11px] flex items-center justify-center shrink-0 ${isActive ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-500'}">${idx + 1}</span>`
+                    }
+                `;
+                listEl.appendChild(btn);
+            });
+
+            document.getElementById('progress-badge').textContent = `${completedLessons.size}/${LESSONS.length}`;
+        }
+
+        function loadLesson(idx) {
+            currentMode = 'lesson';
+            currentLessonIdx = idx;
+            lessonState = { step: 0 };
+            selectedSquare = null;
+            validMovesForSelected = [];
+            lastMove = null;
+            hintSquares = null;
+            isAiThinking = false;
+            boardOrientation = 'w';
+
+            const lesson = LESSONS[idx];
+            lesson.hint = { ...lesson.defaultHint };
+            chess.load(lesson.fen);
+
+            document.getElementById('mode-tag').textContent = lesson.tag;
+            document.getElementById('mode-tag').className = 'text-xs font-semibold px-3 py-1.5 rounded-full bg-emerald-600 text-white shadow-sm';
+            document.getElementById('card-subtitle').textContent = 'Mục tiêu bài học';
+            document.getElementById('card-subtitle').className = 'text-xs font-bold uppercase tracking-wider text-emerald-600';
+            document.getElementById('lesson-title').textContent = lesson.title;
+            document.getElementById('lesson-goal').innerHTML = lesson.goal;
+            document.getElementById('coach-message').innerHTML = lesson.introCoach;
+            document.getElementById('coach-status-tag').textContent = 'Đang hướng dẫn bài học';
+            document.getElementById('btn-next-lesson').classList.add('hidden');
+            document.getElementById('selected-piece-card').classList.add('hidden');
+
+            renderLessonSidebar();
+            renderBoard();
+        }
+
+        function startFreePlay() {
+            currentMode = 'freeplay';
+            selectedSquare = null;
+            validMovesForSelected = [];
+            lastMove = null;
+            hintSquares = null;
+            isAiThinking = false;
+            boardOrientation = 'w';
+
+            chess.reset();
+
+            const diffLabel = aiDifficulty === 'easy' ? 'Dễ' : 'Trung bình';
+            document.getElementById('mode-tag').textContent = `Đấu Máy (${diffLabel})`;
+            document.getElementById('mode-tag').className = 'text-xs font-semibold px-3 py-1.5 rounded-full bg-indigo-600 text-white shadow-sm';
+            document.getElementById('card-subtitle').textContent = 'Đấu tập cùng Trợ lý';
+            document.getElementById('card-subtitle').className = 'text-xs font-bold uppercase tracking-wider text-indigo-600';
+            document.getElementById('lesson-title').textContent = `Đấu với Máy (Mức ${diffLabel})`;
+            document.getElementById('lesson-goal').innerHTML = `
+                Bạn cầm quân <b>Trắng</b> đi trước. Sau mỗi nước đi của bạn và của máy, <b>Huấn luyện viên AI</b> sẽ giải thích ý nghĩa chiến thuật và gợi ý hướng đi tiếp theo!
+            `;
+            document.getElementById('coach-status-tag').textContent = 'Phân tích chiến thuật trực tiếp';
+            document.getElementById('btn-next-lesson').classList.add('hidden');
+            document.getElementById('selected-piece-card').classList.add('hidden');
+
+            document.getElementById('coach-message').innerHTML = `
+                <p>Trận đấu bắt đầu! Bạn cầm <b>Quân Trắng</b> và được quyền đi trước.</p>
+                <p>💡 <b>Gợi ý khai cuộc:</b> Hãy thử đẩy Tốt trước mặt Vua (<b>e2 → e4</b>) hoặc trước mặt Hậu (<b>d2 → d4</b>) để chiếm trung tâm bàn cờ, hoặc bấm nút <b>"Gợi ý"</b> bất cứ lúc nào!</p>
+            `;
+
+            renderBoard();
+        }
+
+        function startPvPMode() {
+            currentMode = 'pvp';
+            selectedSquare = null;
+            validMovesForSelected = [];
+            lastMove = null;
+            hintSquares = null;
+            isAiThinking = false;
+            boardOrientation = 'w';
+
+            chess.reset();
+
+            document.getElementById('mode-tag').textContent = '2 Người Chơi (Pass & Play)';
+            document.getElementById('mode-tag').className = 'text-xs font-semibold px-3 py-1.5 rounded-full bg-amber-600 text-white shadow-sm';
+            document.getElementById('card-subtitle').textContent = 'Thi đấu đối kháng';
+            document.getElementById('card-subtitle').className = 'text-xs font-bold uppercase tracking-wider text-amber-600';
+            document.getElementById('lesson-title').textContent = '2 Người Chơi Chung Một Máy';
+            document.getElementById('lesson-goal').innerHTML = `
+                Người chơi 1 cầm <b>Quân Trắng</b>, Người chơi 2 cầm <b>Quân Đen</b>. Hai bạn luân phiên click di chuyển quân trên cùng bàn cờ này!
+            `;
+            document.getElementById('coach-status-tag').textContent = pvpAiCommentator
+                ? 'Bình luận viên AI đang bật'
+                : 'Bình luận viên AI đang tắt';
+            document.getElementById('btn-next-lesson').classList.add('hidden');
+            document.getElementById('selected-piece-card').classList.add('hidden');
+
+            document.getElementById('coach-message').innerHTML = `
+                <p>🤝 Chào mừng hai kỳ thủ! <b>Quân Trắng</b> sẽ đi nước đầu tiên.</p>
+                <p class="text-xs text-slate-600">Mẹo: Bạn có thể bật <b>"Tự động xoay bàn cờ"</b> ở cột bên trái nếu hai bạn ngồi đối diện nhau qua máy tính bảng/điện thoại, hoặc dùng nút <b>"Lật bàn"</b> bất cứ lúc nào.</p>
+            `;
+
+            renderBoard();
+        }
+
+        function nextLesson() {
+            if (currentLessonIdx + 1 < LESSONS.length) {
+                loadLesson(currentLessonIdx + 1);
+            } else {
+                switchMode('freeplay');
+            }
+        }
+
+        function resetCurrentMode() {
+            playSound('move');
+            if (currentMode === 'lesson') {
+                loadLesson(currentLessonIdx);
+            } else if (currentMode === 'freeplay') {
+                startFreePlay();
+            } else {
+                startPvPMode();
+            }
+        }
+
+        function flipBoard() {
+            playSound('move');
+            boardOrientation = boardOrientation === 'w' ? 'b' : 'w';
+            renderBoard();
+        }
+
+        /**
+         * =========================================================================
+         * 6. VẼ BÀN CỜ 8x8 (HỖ TRỢ XOAY GÓC NHÌN) & QUÂN BỊ ĂN
+         * =========================================================================
+         */
+        function renderBoard() {
+            const boardEl = document.getElementById('chess-board');
+            boardEl.innerHTML = '';
+
+            const files = boardOrientation === 'w'
+                ? ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']
+                : ['h', 'g', 'f', 'e', 'd', 'c', 'b', 'a'];
+            const ranks = boardOrientation === 'w'
+                ? ['8', '7', '6', '5', '4', '3', '2', '1']
+                : ['1', '2', '3', '4', '5', '6', '7', '8'];
+
+            // Tìm vị trí Vua nếu đang bị chiếu
+            let checkedKingSquare = null;
+            if (chess.in_check()) {
+                const turn = chess.turn();
+                for (let r of ['1','2','3','4','5','6','7','8']) {
+                    for (let f of ['a','b','c','d','e','f','g','h']) {
+                        const sq = f + r;
+                        const p = chess.get(sq);
+                        if (p && p.type === 'k' && p.color === turn) {
+                            checkedKingSquare = sq;
+                        }
+                    }
+                }
+            }
+
+            ranks.forEach((rank, rIdx) => {
+                files.forEach((file, fIdx) => {
+                    const sq = file + rank;
+                    // Tính màu ô chuẩn theo tọa độ thật a1 (ô tối)
+                    const realFileIdx = ['a','b','c','d','e','f','g','h'].indexOf(file);
+                    const realRankIdx = ['8','7','6','5','4','3','2','1'].indexOf(rank);
+                    const isLight = (realFileIdx + realRankIdx) % 2 === 0;
+                    const piece = chess.get(sq);
+
+                    const sqEl = document.createElement('div');
+                    sqEl.className = `square ${isLight ? 'light' : 'dark'}`;
+                    sqEl.dataset.square = sq;
+
+                    if (selectedSquare === sq) sqEl.classList.add('selected');
+                    if (lastMove && (lastMove.from === sq || lastMove.to === sq)) sqEl.classList.add('last-move');
+                    if (hintSquares && hintSquares.from === sq) sqEl.classList.add('hint-from');
+                    if (hintSquares && hintSquares.to === sq) sqEl.classList.add('hint-to');
+                    if (checkedKingSquare === sq) sqEl.classList.add('in-check');
+
+                    // Tọa độ hàng ở cột ngoài cùng bên trái
+                    if (fIdx === 0) {
+                        const rankLabel = document.createElement('span');
+                        rankLabel.className = 'coord-rank';
+                        rankLabel.textContent = rank;
+                        sqEl.appendChild(rankLabel);
+                    }
+                    // Tọa độ cột ở hàng dưới cùng
+                    if (rIdx === 7) {
+                        const fileLabel = document.createElement('span');
+                        fileLabel.className = 'coord-file';
+                        fileLabel.textContent = file;
+                        sqEl.appendChild(fileLabel);
+                    }
+
+                    if (piece) {
+                        const pieceKey = piece.color + piece.type.toUpperCase();
+                        const pieceWrapper = document.createElement('div');
+                        pieceWrapper.className = 'piece';
+                        pieceWrapper.innerHTML = PIECE_SVGS[pieceKey];
+                        sqEl.appendChild(pieceWrapper);
+                    }
+
+                    const validMove = validMovesForSelected.find(m => m.to === sq);
+                    if (validMove) {
+                        const indicator = document.createElement('div');
+                        indicator.className = piece ? 'capture-ring' : 'move-dot';
+                        sqEl.appendChild(indicator);
+                    }
+
+                    sqEl.onclick = () => handleSquareClick(sq);
+                    boardEl.appendChild(sqEl);
+                });
+            });
+
+            updateTurnIndicator();
+            renderCapturedPieces();
+            drawHintArrow();
+        }
+
+        function renderCapturedPieces() {
+            const history = chess.history({ verbose: true });
+            const capturedByWhite = []; // Quân Đen bị Trắng ăn
+            const capturedByBlack = []; // Quân Trắng bị Đen ăn
+
+            history.forEach(m => {
+                if (m.captured) {
+                    if (m.color === 'w') capturedByWhite.push('b' + m.captured.toUpperCase());
+                    else capturedByBlack.push('w' + m.captured.toUpperCase());
+                }
+            });
+
+            const orderWeight = { Q: 1, R: 2, B: 3, N: 4, P: 5 };
+            const sortFn = (a, b) => orderWeight[a[1]] - orderWeight[b[1]];
+            capturedByWhite.sort(sortFn);
+            capturedByBlack.sort(sortFn);
+
+            const renderIcons = (list) => list.map(k => `<span class="w-5 h-5 inline-block">${PIECE_SVGS[k]}</span>`).join('');
+
+            if (boardOrientation === 'w') {
+                document.getElementById('top-player-label').textContent = currentMode === 'freeplay' ? 'Máy (Đen)' : 'Quân Đen';
+                document.getElementById('bottom-player-label').textContent = currentMode === 'freeplay' ? 'Bạn (Trắng)' : 'Quân Trắng';
+                document.getElementById('captured-by-top').innerHTML = renderIcons(capturedByBlack);
+                document.getElementById('captured-by-bottom').innerHTML = renderIcons(capturedByWhite);
+            } else {
+                document.getElementById('top-player-label').textContent = 'Quân Trắng';
+                document.getElementById('bottom-player-label').textContent = 'Quân Đen';
+                document.getElementById('captured-by-top').innerHTML = renderIcons(capturedByWhite);
+                document.getElementById('captured-by-bottom').innerHTML = renderIcons(capturedByBlack);
+            }
+        }
+
+        function updateTurnIndicator() {
+            const el = document.getElementById('turn-indicator');
+            if (chess.game_over()) {
+                if (chess.in_checkmate()) {
+                    const winner = chess.turn() === 'w' ? 'Quân Đen' : 'Quân Trắng';
+                    el.innerHTML = `<i class="ph-fill ph-trophy text-amber-500"></i> <span>Chiếu bí! ${winner} thắng</span>`;
+                } else {
+                    el.innerHTML = `<i class="ph-fill ph-handshake text-slate-500"></i> <span>Ván cờ Hòa!</span>`;
+                }
+                return;
+            }
+
+            if (chess.turn() === 'w') {
+                const suffix = currentMode === 'freeplay' ? ' (Bạn)' : (currentMode === 'pvp' ? ' (Người 1)' : '');
+                el.innerHTML = `<span class="w-3 h-3 rounded-full bg-white border-2 border-slate-800 inline-block"></span> <span>Lượt của Trắng${suffix}</span>`;
+            } else {
+                if (currentMode === 'freeplay') {
+                    el.innerHTML = `<span class="w-3 h-3 rounded-full bg-slate-800 inline-block animate-pulse"></span> <span>Lượt của Đen (Máy đang nghĩ...)</span>`;
+                } else {
+                    el.innerHTML = `<span class="w-3 h-3 rounded-full bg-slate-800 inline-block"></span> <span>Lượt của Đen (Người 2)</span>`;
+                }
+            }
+        }
+
+        function handleSquareClick(sq) {
+            if (isAiThinking || chess.game_over()) return;
+
+            const currentTurn = chess.turn();
+            // Trong chế độ Bài học và Đấu Máy, người chơi chỉ điều khiển quân Trắng
+            if ((currentMode === 'lesson' || currentMode === 'freeplay') && currentTurn !== 'w') return;
+
+            const clickedPiece = chess.get(sq);
+
+            // Trường hợp 1: Đã chọn quân và click vào ô đích hợp lệ -> Di chuyển
+            const targetMove = validMovesForSelected.find(m => m.to === sq);
+            if (selectedSquare && targetMove) {
+                if (targetMove.flags.includes('p')) {
+                    pendingPromotion = { from: selectedSquare, to: sq };
+                    updatePromotionModalIcons(currentTurn);
+                    document.getElementById('promotion-modal').classList.remove('hidden');
+                    document.getElementById('promotion-modal').classList.add('flex');
+                    return;
+                }
+                executeMove(selectedSquare, sq, 'q');
+                return;
+            }
+
+            // Trường hợp 2: Click vào quân cùng màu với lượt hiện tại -> Chọn quân
+            if (clickedPiece && clickedPiece.color === currentTurn) {
+                selectedSquare = sq;
+                validMovesForSelected = chess.moves({ square: sq, verbose: true });
+                showSelectedPieceInfo(clickedPiece);
+                playSound('move');
+                renderBoard();
+                return;
+            }
+
+            // Trường hợp 3: Bỏ chọn
+            selectedSquare = null;
+            validMovesForSelected = [];
+            document.getElementById('selected-piece-card').classList.add('hidden');
+            renderBoard();
+        }
+
+        function completePromotion(pieceType) {
+            document.getElementById('promotion-modal').classList.add('hidden');
+            document.getElementById('promotion-modal').classList.remove('flex');
+            if (pendingPromotion) {
+                executeMove(pendingPromotion.from, pendingPromotion.to, pieceType);
+                pendingPromotion = null;
+            }
+        }
+
+        function showSelectedPieceInfo(piece) {
+            const info = PIECE_INFO[piece.type];
+            const card = document.getElementById('selected-piece-card');
+            const colorPrefix = piece.color === 'w' ? 'w' : 'b';
+            const colorText = piece.color === 'w' ? 'Trắng' : 'Đen';
+
+            document.getElementById('selected-piece-icon').innerHTML = PIECE_SVGS[colorPrefix + piece.type.toUpperCase()];
+            document.getElementById('selected-piece-name').innerHTML = `${info.name} ${colorText} <span class="text-xs font-normal text-emerald-600">(${info.value})</span>`;
+            document.getElementById('selected-piece-rule').textContent = info.rule;
+            card.classList.remove('hidden');
+        }
+
+        /**
+         * =========================================================================
+         * 7. XỬ LÝ NƯỚC ĐI CHUNG CHO CẢ 3 CHẾ ĐỘ
+         * =========================================================================
+         */
+        function executeMove(from, to, promotion = 'q') {
+            const move = chess.move({ from, to, promotion });
+            if (!move) return;
+
+            selectedSquare = null;
+            validMovesForSelected = [];
+            hintSquares = null;
+            lastMove = { from: move.from, to: move.to };
+
+            if (chess.in_checkmate()) {
+                playSound('success');
+            } else if (chess.in_check()) {
+                playSound('check');
+            } else if (move.captured) {
+                playSound('capture');
+            } else {
+                playSound('move');
+            }
+
+            // 1. CHẾ ĐỘ BÀI HỌC
+            if (currentMode === 'lesson') {
+                renderBoard();
+                const lesson = LESSONS[currentLessonIdx];
+                const result = lesson.onMove(chess, move, lessonState);
+
+                document.getElementById('coach-message').innerHTML = result.coachHtml;
+
+                if (result.revert) {
+                    isAiThinking = true;
+                    setTimeout(() => {
+                        chess.undo();
+                        lastMove = null;
+                        isAiThinking = false;
+                        renderBoard();
+                    }, 1150);
+                    return;
+                }
+
+                renderBoard();
+
+                if (result.completed) {
+                    playSound('success');
+                    completedLessons.add(currentLessonIdx);
+                    renderLessonSidebar();
+                    document.getElementById('btn-next-lesson').classList.remove('hidden');
+                }
+                return;
+            }
+
+            // 2. CHẾ ĐỘ ĐẤU VỚI MÁY + TRỢ LÝ AI
+            if (currentMode === 'freeplay') {
+                renderBoard();
+                const playerAnalysis = analyzeMoveForPlayer(move, 'Bạn (Trắng)');
+                document.getElementById('coach-message').innerHTML = playerAnalysis;
+
+                if (chess.game_over()) {
+                    handleGameOverMessage();
+                    return;
+                }
+
+                isAiThinking = true;
+                setTimeout(() => {
+                    makeAiMove();
+                    isAiThinking = false;
+                }, 600);
+                return;
+            }
+
+            // 3. CHẾ ĐỘ 2 NGƯỜI CHƠI CHUNG MỘT MÁY (PVP)
+            if (currentMode === 'pvp') {
+                if (pvpAutoFlip && !chess.game_over()) {
+                    boardOrientation = chess.turn();
+                }
+                renderBoard();
+
+                if (chess.game_over()) {
+                    handleGameOverMessage();
+                    return;
+                }
+
+                if (pvpAiCommentator) {
+                    const actorName = move.color === 'w' ? 'Quân Trắng (Người 1)' : 'Quân Đen (Người 2)';
+                    const nextActor = chess.turn() === 'w' ? 'Quân Trắng' : 'Quân Đen';
+                    const analysisHtml = analyzeMoveForPlayer(move, actorName);
+                    document.getElementById('coach-message').innerHTML = `
+                        ${analysisHtml}
+                        <p class="text-xs text-slate-500 pt-2 mt-2 border-t border-slate-100">👉 Tới lượt <b>${nextActor}</b> đi quân!</p>
+                    `;
+                } else {
+                    const nextActor = chess.turn() === 'w' ? 'Quân Trắng (Người 1)' : 'Quân Đen (Người 2)';
+                    document.getElementById('coach-message').innerHTML = `
+                        <p>Nước đi vừa rồi: <b>${move.from} → ${move.to}</b>.</p>
+                        <p class="text-emerald-700 font-semibold">👉 Mời <b>${nextActor}</b> thực hiện nước đi tiếp theo!</p>
+                    `;
+                }
+            }
+        }
+
+        function undoMove() {
+            if (isAiThinking) return;
+            if (currentMode === 'lesson') {
+                loadLesson(currentLessonIdx);
+                return;
+            }
+            if (currentMode === 'freeplay') {
+                if (chess.history().length >= 2) {
+                    chess.undo();
+                    chess.undo();
+                    lastMove = null;
+                    selectedSquare = null;
+                    validMovesForSelected = [];
+                    hintSquares = null;
+                    playSound('move');
+                    renderBoard();
+                    document.getElementById('coach-message').innerHTML = `<p>↩️ Đã đi lại nước trước đó. Hãy thử phương án khác nhé!</p>`;
+                }
+                return;
+            }
+            if (currentMode === 'pvp') {
+                if (chess.history().length >= 1) {
+                    chess.undo();
+                    lastMove = null;
+                    selectedSquare = null;
+                    validMovesForSelected = [];
+                    hintSquares = null;
+                    if (pvpAutoFlip) boardOrientation = chess.turn();
+                    playSound('move');
+                    renderBoard();
+                    const turnName = chess.turn() === 'w' ? 'Quân Trắng' : 'Quân Đen';
+                    document.getElementById('coach-message').innerHTML = `<p>↩️ Đã hoàn tác 1 nước đi. Mời <b>${turnName}</b> chọn lại nước đi!</p>`;
+                }
+            }
+        }
+
+        /**
+         * =========================================================================
+         * 8. TRÍ TUỆ NHÂN TẠO (DỄ & TRUNG BÌNH) + PHÂN TÍCH CHIẾN THUẬT
+         * =========================================================================
+         */
+        function evaluateBoard(gameInstance, usePositional = false) {
+            const board = gameInstance.board();
+            let total = 0;
+            for (let r = 0; r < 8; r++) {
+                for (let c = 0; c < 8; c++) {
+                    const p = board[r][c];
+                    if (p) {
+                        let val = PIECE_VALUES[p.type];
+                        if (usePositional) {
+                            const pstRow = p.color === 'w' ? r : (7 - r);
+                            if (p.type === 'p') val += PST_PAWN[pstRow][c];
+                            else if (p.type === 'n') val += PST_KNIGHT[pstRow][c];
+                            else if ((r === 3 || r === 4) && (c === 3 || c === 4)) val += 25;
+                        } else {
+                            if ((r === 3 || r === 4) && (c === 3 || c === 4)) val += 20;
+                        }
+                        total += (p.color === 'w' ? val : -val);
+                    }
+                }
+            }
+            return total;
+        }
+
+        function findBestMove(color, difficulty = 'easy') {
+            const moves = chess.moves({ verbose: true });
+            if (moves.length === 0) return null;
+
+            let bestMove = moves[0];
+            let bestScore = color === 'w' ? -999999 : 999999;
+            const usePositional = difficulty === 'medium';
+
+            moves.sort(() => Math.random() - 0.5);
+
+            for (let move of moves) {
+                chess.move(move);
+                let score = evaluateBoard(chess, usePositional);
+
+                if (chess.in_checkmate()) {
+                    score = color === 'w' ? 99999 : -99999;
+                } else {
+                    // Đánh giá phản đòn của đối phương (Minimax 1 lớp cho mọi nước ở mức Trung bình, hoặc chỉ nước ăn quân ở mức Dễ)
+                    const oppMoves = chess.moves({ verbose: true });
+                    if (oppMoves.length > 0) {
+                        let worstReply = color === 'w' ? 999999 : -999999;
+                        const sampleMoves = difficulty === 'medium'
+                            ? oppMoves
+                            : oppMoves.filter(m => m.captured || m.san.includes('+'));
+
+                        for (let opp of sampleMoves) {
+                            chess.move(opp);
+                            const s = evaluateBoard(chess, usePositional);
+                            chess.undo();
+                            if (color === 'w' && s < worstReply) worstReply = s;
+                            if (color === 'b' && s > worstReply) worstReply = s;
+                        }
+                        if (Math.abs(worstReply) < 900000) {
+                            score = difficulty === 'medium' ? worstReply : (score + worstReply) / 2;
+                        }
+                    }
+                }
+
+                chess.undo();
+
+                if (color === 'w' && score > bestScore) {
+                    bestScore = score;
+                    bestMove = move;
+                } else if (color === 'b' && score < bestScore) {
+                    bestScore = score;
+                    bestMove = move;
+                }
+            }
+            return bestMove;
+        }
+
+        function makeAiMove() {
+            const aiMove = findBestMove('b', aiDifficulty);
+            if (!aiMove) return;
+
+            chess.move(aiMove);
+            lastMove = { from: aiMove.from, to: aiMove.to };
+
+            if (chess.in_checkmate()) playSound('check');
+            else if (chess.in_check()) playSound('check');
+            else if (aiMove.captured) playSound('capture');
+            else playSound('move');
+
+            renderBoard();
+
+            if (chess.game_over()) {
+                handleGameOverMessage();
+                return;
+            }
+
+            const aiExplanation = explainAiMoveToPlayer(aiMove);
+            document.getElementById('coach-message').innerHTML = aiExplanation;
+        }
+
+        function analyzeMoveForPlayer(move, actorLabel) {
+            const pieceName = PIECE_INFO[move.piece].name.split(' ')[1];
+            let reasons = [];
+            let badge = `<span class="inline-block px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-xs font-bold mb-1">Nước đi hợp lý</span>`;
+
+            if (chess.in_checkmate()) {
+                return `<p class="font-bold text-emerald-700 text-base">🏆 CHIẾU BÍ! ${actorLabel} đã giành chiến thắng thuyết phục!</p>`;
+            }
+            if (chess.in_check()) {
+                reasons.push(`Dùng quân <b>${pieceName}</b> để <b>Chiếu Vua</b> đối phương, buộc đối phương phải lo giải nguy ngay lập tức!`);
+                badge = `<span class="inline-block px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-xs font-bold mb-1">Đòn Chiếu Vua!</span>`;
+            }
+            if (move.captured) {
+                const capName = PIECE_INFO[move.captured].name.split(' ')[1];
+                reasons.push(`Tiêu diệt được <b>Quân ${capName}</b> của đối phương, gia tăng lợi thế về lực lượng.`);
+            }
+            if (move.flags.includes('p')) {
+                reasons.push(`<b>Phong cấp Tốt thành công!</b> Một quân cờ mạnh vừa được bổ sung vào bàn cờ.`);
+                badge = `<span class="inline-block px-2 py-0.5 rounded bg-purple-100 text-purple-800 text-xs font-bold mb-1">Phong cấp Tốt!</span>`;
+            }
+            if (CENTER_SQUARES.includes(move.to)) {
+                reasons.push(`Chiếm lĩnh ô trung tâm <b>${move.to}</b> giúp kiểm soát khu vực chiến lược quan trọng nhất bàn cờ.`);
+            }
+            if ((move.piece === 'n' || move.piece === 'b') && (move.from[1] === '1' || move.from[1] === '8')) {
+                reasons.push(`Phát triển <b>${pieceName}</b> rời hàng xuất phát sớm đúng theo nguyên tắc khai cuộc.`);
+            }
+            if (move.flags.includes('k') || move.flags.includes('q')) {
+                reasons.push(`<b>Nhập thành thành công!</b> Vua đã vào góc trú ẩn an toàn và Xe cũng sẵn sàng tham chiến.`);
+                badge = `<span class="inline-block px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 text-xs font-bold mb-1">Nhập thành an toàn!</span>`;
+            }
+
+            // Kiểm tra tàn cuộc (khi tổng số quân <= 8)
+            const totalPieces = chess.board().flat().filter(Boolean).length;
+            if (totalPieces <= 8 && move.piece === 'k') {
+                reasons.push(`Trong giai đoạn <b>Tàn cuộc</b> ít quân, tích cực đưa Vua lên tham chiến là chiến thuật rất chuẩn xác!`);
+            }
+
+            // Cảnh báo nếu đưa quân vào ô bị đối phương ăn miễn phí hoặc lời quân
+            const oppResponses = chess.moves({ verbose: true });
+            const canBeCaptured = oppResponses.find(m => m.to === move.to);
+            if (canBeCaptured && PIECE_VALUES[move.piece] > PIECE_VALUES[canBeCaptured.piece]) {
+                badge = `<span class="inline-block px-2 py-0.5 rounded bg-red-100 text-red-700 text-xs font-bold mb-1">⚠️ Cảnh báo treo quân!</span>`;
+                reasons.push(`Ô <b>${move.to}</b> đang nằm trong tầm ăn của <b>${PIECE_INFO[canBeCaptured.piece].name}</b> đối phương (quân có giá trị thấp hơn ${pieceName}).`);
+            }
+
+            if (reasons.length === 0) {
+                reasons.push(`Di chuyển <b>${pieceName}</b> từ <b>${move.from}</b> tới <b>${move.to}</b> để củng cố thế trận.`);
+            }
+
+            return `
+                ${badge}
+                <p class="text-slate-800 font-medium text-xs sm:text-sm">${actorLabel} đi: <b>${pieceName} (${move.from} → ${move.to})</b></p>
+                <ul class="list-disc pl-4 space-y-1 text-xs text-slate-600 mt-1">
+                    ${reasons.map(r => `<li>${r}</li>`).join('')}
+                </ul>
+            `;
+        }
+
+        function explainAiMoveToPlayer(aiMove) {
+            const pieceName = PIECE_INFO[aiMove.piece].name.split(' ')[1];
+            let intent = '';
+
+            if (chess.in_check()) {
+                intent = `<p class="text-red-600 font-bold">🚨 Cảnh báo: Máy dùng ${pieceName} (${aiMove.to}) đang CHIẾU VUA của bạn! Hãy cứu Vua ngay (ăn quân chiếu, che chắn hoặc chạy Vua).</p>`;
+            } else if (aiMove.captured) {
+                const lostPiece = PIECE_INFO[aiMove.captured].name.split(' ')[1];
+                intent = `<p class="text-amber-700">Máy vừa dùng <b>${pieceName}</b> ăn mất quân <b>${lostPiece}</b> của bạn tại <b>${aiMove.to}</b>. Hãy kiểm tra xem bạn có thể ăn lại quân đó không nhé!</p>`;
+            } else if (CENTER_SQUARES.includes(aiMove.to) || EXTENDED_CENTER.includes(aiMove.to)) {
+                intent = `<p>Máy đưa <b>${pieceName}</b> lên <b>${aiMove.to}</b> nhằm tranh giành quyền kiểm soát khu vực trung tâm bàn cờ.</p>`;
+            } else {
+                intent = `<p>Máy di chuyển <b>${pieceName}</b> từ <b>${aiMove.from}</b> sang <b>${aiMove.to}</b> để củng cố đội hình và mở đường cho các quân khác.</p>`;
+            }
+
+            return `
+                <div class="pb-2 mb-2 border-b border-slate-100">
+                    <span class="text-xs font-bold text-indigo-600 uppercase">Phân tích nước đi của Máy:</span>
+                    ${intent}
+                </div>
+                <p class="text-xs text-slate-500">👉 Đến lượt bạn! Nếu phân vân chưa biết đi đâu, hãy bấm nút <b>"Gợi ý"</b> màu vàng bên dưới bàn cờ.</p>
+            `;
+        }
+
+        function handleGameOverMessage() {
+            if (chess.in_checkmate()) {
+                const winner = chess.turn() === 'b' ? 'Quân Trắng' : 'Quân Đen';
+                document.getElementById('coach-message').innerHTML = `
+                    <p class="font-bold text-emerald-700 text-base">🏆 CHIẾU BÍ! ${winner} GIÀNH CHIẾN THẮNG!</p>
+                    <p class="text-xs text-slate-600 mt-1">Vua đối phương đã hết đường thoát. Bấm nút <b>"Chơi lại"</b> bên dưới bàn cờ để bắt đầu ván mới nhé!</p>
+                `;
+            } else if (chess.in_stalemate()) {
+                document.getElementById('coach-message').innerHTML = `
+                    <p class="font-bold text-amber-700 text-base">🤝 HÒA CỜ PAT (Stalemate)!</p>
+                    <p class="text-xs text-slate-600 mt-1">Bên tới lượt đi không bị chiếu nhưng không còn nước đi hợp lệ nào. Theo luật cờ vua, ván đấu xử Hòa!</p>
+                `;
+            } else {
+                document.getElementById('coach-message').innerHTML = `<p class="font-bold text-slate-700">🤝 Ván cờ Hòa! Hai bên bất phân thắng bại.</p>`;
+            }
+        }
+
+        /**
+         * =========================================================================
+         * 9. HỆ THỐNG GỢI Ý NƯỚC ĐI & VẼ MŨI TÊN CHỈ DẪN TRỰC QUAN
+         * =========================================================================
+         */
+        function showHint() {
+            if (isAiThinking || chess.game_over()) return;
+            playSound('move');
+
+            if (currentMode === 'lesson') {
+                const lesson = LESSONS[currentLessonIdx];
+                hintSquares = { from: lesson.hint.from, to: lesson.hint.to };
+                document.getElementById('coach-message').innerHTML = `
+                    <div class="bg-amber-50 border border-amber-200 p-3 rounded-xl">
+                        <p class="font-bold text-amber-900 text-xs uppercase mb-1">💡 Gợi ý từ Huấn luyện viên:</p>
+                        <p class="text-amber-800 text-sm">${lesson.hint.reason}</p>
+                    </div>
+                `;
+                renderBoard();
+                return;
+            }
+
+            // Trong Free Play & PvP: Tính nước đi tốt nhất cho bên đang tới lượt
+            const turnColor = chess.turn();
+            const bestMove = findBestMove(turnColor, 'medium');
+            if (!bestMove) return;
+
+            hintSquares = { from: bestMove.from, to: bestMove.to };
+            const pieceName = PIECE_INFO[bestMove.piece].name.split(' ')[1];
+            const turnLabel = turnColor === 'w' ? 'Quân Trắng' : 'Quân Đen';
+
+            let reason = `<b>${turnLabel}</b> nên đi <b>${pieceName}</b> từ <b>${bestMove.from}</b> đến <b>${bestMove.to}</b> `;
+            if (bestMove.captured) {
+                reason += `để <b>ăn quân ${PIECE_INFO[bestMove.captured].name.split(' ')[1]}</b> của đối phương, tạo lợi thế về lực lượng!`;
+            } else if (CENTER_SQUARES.includes(bestMove.to)) {
+                reason += `để <b>chiếm lĩnh ô trung tâm</b>, giúp các quân cơ động hơn.`;
+            } else if ((bestMove.piece === 'n' || bestMove.piece === 'b') && (bestMove.from[1] === '1' || bestMove.from[1] === '8')) {
+                reason += `để <b>phát triển quân lên tham chiến</b> theo đúng nguyên tắc khai cuộc.`;
+            } else if (bestMove.flags.includes('k') || bestMove.flags.includes('q')) {
+                reason += `để <b>Nhập thành</b>, đưa Vua vào góc an toàn.`;
+            } else {
+                reason += `để cải thiện vị trí đứng và tạo thế chủ động trên bàn cờ.`;
+            }
+
+            document.getElementById('coach-message').innerHTML = `
+                <div class="bg-amber-50 border border-amber-200 p-3 rounded-xl">
+                    <p class="font-bold text-amber-900 text-xs uppercase mb-1">💡 Gợi ý chiến thuật:</p>
+                    <p class="text-amber-800 text-sm">${reason}</p>
+                </div>
+            `;
+
+            renderBoard();
+        }
+
+        function drawHintArrow() {
+            const svg = document.getElementById('arrow-overlay');
+            svg.innerHTML = '';
+            if (!hintSquares) return;
+
+            const files = boardOrientation === 'w'
+                ? ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']
+                : ['h', 'g', 'f', 'e', 'd', 'c', 'b', 'a'];
+            const ranks = boardOrientation === 'w'
+                ? ['8', '7', '6', '5', '4', '3', '2', '1']
+                : ['1', '2', '3', '4', '5', '6', '7', '8'];
+
+            const getCenter = (sq) => {
+                const x = files.indexOf(sq[0]) * 100 + 50;
+                const y = ranks.indexOf(sq[1]) * 100 + 50;
+                return { x, y };
+            };
+
+            const start = getCenter(hintSquares.from);
+            const end = getCenter(hintSquares.to);
+
+            const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
+            defs.innerHTML = `
+                <marker id="arrowhead" markerWidth="6" markerHeight="6" refX="4.5" refY="3" orient="auto">
+                    <polygon points="0 0, 6 3, 0 6" fill="#f59e0b" />
+                </marker>
+            `;
+            svg.appendChild(defs);
+
+            const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+            line.setAttribute('x1', start.x);
+            line.setAttribute('y1', start.y);
+            line.setAttribute('x2', end.x);
+            line.setAttribute('y2', end.y);
+            line.setAttribute('stroke', 'rgba(245, 158, 11, 0.85)');
+            line.setAttribute('stroke-width', '16');
+            line.setAttribute('stroke-linecap', 'round');
+            line.setAttribute('marker-end', 'url(#arrowhead)');
+
+            svg.appendChild(line);
+        }
+
+        /**
+         * =========================================================================
+         * 10. MODAL SỔ TAY TRA CỨU LUẬT CÁC QUÂN CỜ & LUẬT ĐẶC BIỆT
+         * =========================================================================
+         */
+        function renderPieceGuideModal() {
+            const container = document.getElementById('guide-modal-content');
+            const order = ['p', 'n', 'b', 'r', 'q', 'k'];
+
+            const piecesHtml = order.map(type => {
+                const info = PIECE_INFO[type];
+                return `
+                    <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 flex items-start gap-3.5">
+                        <div class="w-12 h-12 rounded-xl bg-white border border-slate-200 p-1.5 shrink-0 shadow-xs">
+                            ${PIECE_SVGS['w' + type.toUpperCase()]}
+                        </div>
+                        <div class="space-y-1">
+                            <div class="flex items-center gap-2">
+                                <h4 class="font-bold text-slate-800">${info.name}</h4>
+                                <span class="text-xs font-semibold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">${info.value}</span>
+                            </div>
+                            <p class="text-slate-700 text-xs leading-relaxed"><b>Cách đi:</b> ${info.rule}</p>
+                            <p class="text-emerald-700 text-xs leading-relaxed"><b>Chiến thuật:</b> ${info.strategy}</p>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            const specialRulesHtml = `
+                <div class="mt-4 pt-4 border-t border-slate-200 space-y-2.5">
+                    <h4 class="font-bold text-slate-800 text-base flex items-center gap-2">
+                        <i class="ph-fill ph-sparkle text-amber-500"></i>
+                        Các Luật Đặc Biệt Cần Biết
+                    </h4>
+                    <div class="p-3 rounded-xl bg-amber-50/70 border border-amber-200/80 text-xs space-y-1.5 text-slate-700">
+                        <p><b>1. Nhập thành (Castling):</b> Đưa Vua sang trái hoặc phải 2 ô về phía Xe (khi cả hai chưa từng di chuyển và không có quân cản), Xe sẽ nhảy qua đầu Vua để bảo vệ Vua.</p>
+                        <p><b>2. Phong cấp (Promotion):</b> Khi Tốt đi tới hàng cuối cùng bên kia bàn cờ, bạn bắt buộc đổi Tốt đó thành Hậu, Xe, Tượng hoặc Mã.</p>
+                        <p><b>3. Bắt tốt qua đường (En Passant):</b> Nếu Tốt đối phương từ vị trí ban đầu nhảy 2 ô và đứng ngay ngang hàng với Tốt của bạn, Tốt bạn có quyền ăn chéo vào ô trống phía sau Tốt đó (chỉ có hiệu lực ngay ở nước kế tiếp).</p>
+                        <p><b>4. Chiếu bí vs Hòa cờ Pat:</b> <i>Chiếu bí</i> là Vua bị chiếu và hết đường chạy (Thắng). <i>Hòa cờ Pat</i> là bên tới lượt không bị chiếu nhưng không còn nước nào hợp lệ để đi (Hòa).</p>
+                    </div>
+                </div>
+            `;
+
+            container.innerHTML = piecesHtml + specialRulesHtml;
+        }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function playSound(type) {
+            if (!soundEnabled) return;
+            try {
+                initAudio();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                const now = audioCtx.currentTime;
+                if (type === 'move') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(280, now);
+                    osc.frequency.exponentialRampToValueAtTime(160, now + 0.08);
+                    gain.gain.setValueAtTime(0.18, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.08);
+                    osc.start(now);
+                    osc.stop(now + 0.08);
+                } else if (type === 'capture') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(420, now);
+                    osc.frequency.exponentialRampToValueAtTime(140, now + 0.14);
+                    gain.gain.setValueAtTime(0.25, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.14);
+                    osc.start(now);
+                    osc.stop(now + 0.14);
+                } else if (type === 'success') {
+                    // Hợp âm vui tươi khi hoàn thành bài học
+                    [523.25, 659.25, 783.99, 1046.50].forEach((freq, idx) => {
+                        const o = audioCtx.createOscillator();
+                        const g = audioCtx.createGain();
+                        o.type = 'sine';
+                        o.frequency.setValueAtTime(freq, now + idx * 0.09);
+                        g.gain.setValueAtTime(0.15, now + idx * 0.09);
+                        g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.09 + 0.35);
+                        o.connect(g);
+                        g.connect(audioCtx.destination);
+                        o.start(now + idx * 0.09);
+                        o.stop(now + idx * 0.09 + 0.35);
+                    });
+                } else if (type === 'check') {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(550, now);
+                    osc.frequency.setValueAtTime(440, now + 0.1);
+                    gain.gain.setValueAtTime(0.15, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.25);
+                    osc.start(now);
+                    osc.stop(now + 0.25);
+                }
+            } catch (e) {
+                console.warn('Audio error:', e);
+            }
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            const icon = document.getElementById('sound-icon');
+            if (soundEnabled) {
+                icon.className = 'ph-fill ph-speaker-high text-lg text-emerald-600';
+                playSound('move');
+            } else {
+                icon.className = 'ph-fill ph-speaker-slash text-lg text-slate-400';
+            }
+        }
+
+        /**
+         * =========================================================================
+         * 3. DỮ LIỆU LUẬT QUÂN CỜ & LỘ TRÌNH 6 BÀI HỌC TƯƠNG TÁC
+         * =========================================================================
+         */
+        const PIECE_INFO = {
+            p: {
+                name: 'Quân Tốt (Pawn)',
+                value: '1 điểm',
+                rule: 'Đi thẳng về phía trước 1 ô (riêng nước đi đầu tiên có thể đi 2 ô). Ăn quân đối phương theo đường chéo 1 ô phía trước. Khi đi tới hàng cuối cùng, Tốt được phong cấp thành Hậu, Xe, Tượng hoặc Mã!',
+                strategy: 'Tốt là linh hồn của bàn cờ. Hai quân Tốt ở trung tâm (cột d và e) giúp mở đường cho Tượng và Hậu xuất trận.'
+            },
+            r: {
+                name: 'Quân Xe (Rook)',
+                value: '5 điểm',
+                rule: 'Đi ngang hoặc dọc bao nhiêu ô tùy ý, miễn là không có quân nào cản đường. Không được nhảy qua đầu quân khác.',
+                strategy: 'Xe phát huy sức mạnh tối đa trên các cột mở (cột không có Tốt cản đường) và ở giai đoạn cuối trận.'
+            },
+            n: {
+                name: 'Quân Mã (Knight)',
+                value: '3 điểm',
+                rule: 'Di chuyển theo hình chữ L (2 ô ngang + 1 ô dọc, hoặc 2 ô dọc + 1 ô ngang). Là quân DUY NHẤT có thể nhảy qua đầu các quân khác!',
+                strategy: 'Mã mạnh nhất khi đứng ở trung tâm bàn cờ, vì từ đó nó kiểm soát tới 8 ô xung quanh.'
+            },
+            b: {
+                name: 'Quân Tượng (Bishop)',
+                value: '3 điểm',
+                rule: 'Đi theo đường chéo bao nhiêu ô tùy ý, không được nhảy qua đầu quân khác. Mỗi Tượng chỉ đi trên một màu ô suốt cả ván.',
+                strategy: 'Tượng thích bàn cờ thoáng đãng với các đường chéo dài xuyên suốt từ góc này sang góc kia.'
+            },
+            q: {
+                name: 'Quân Hậu (Queen)',
+                value: '9 điểm',
+                rule: 'Quân mạnh nhất bàn cờ! Kết hợp sức mạnh của Xe và Tượng: đi ngang, dọc và chéo bao nhiêu ô tùy ý.',
+                strategy: 'Dù rất mạnh nhưng đừng đưa Hậu ra quá sớm ở đầu trận, vì đối phương sẽ dùng các quân nhỏ hơn để đuổi đánh Hậu.'
+            },
+            k: {
+                name: 'Quân Vua (King)',
+                value: 'Vô giá',
+                rule: 'Đi 1 ô theo mọi hướng (ngang, dọc, chéo). Không bao giờ được đi vào ô đang bị đối phương kiểm soát (ô bị chiếu).',
+                strategy: 'Đầu và giữa trận phải giấu Vua an toàn ở góc (nhờ Nhập thành). Cuối trận khi ít quân, Vua lại trở thành chiến binh tích cực!'
+            }
+        };
+
+        const LESSONS = [
+            {
+                id: 0,
+                shortTitle: '1. Quân Tốt & Trung tâm',
+                title: 'Bài 1: Quân Tốt & Kiểm soát trung tâm',
+                tag: 'Bài 1: Quân Tốt',
+                fen: '4k3/8/8/3p4/8/8/4P3/4K3 w - - 0 1',
+                goal: 'Bước 1: Đưa Tốt trắng ở e2 tiến 2 ô lên <b>e4</b> để chiếm trung tâm. Bước 2: Ăn chéo quân Tốt đen ở <b>d5</b>!',
+                introCoach: `
+                    <p>Chào mừng bạn đến với thế giới cờ vua! Hãy bắt đầu với <b>Quân Tốt</b>.</p>
+                    <p>👉 <b>Thao tác:</b> Click vào quân Tốt trắng ở ô <b>e2</b>, sau đó click vào ô <b>e4</b>.</p>
+                    <p class="text-emerald-700 bg-emerald-50 p-2.5 rounded-lg text-xs"><b>💡 Tại sao nên đi e4?</b> Ở nước đầu tiên, Tốt được phép đi 2 ô. Ô <b>e4</b> nằm ngay trung tâm bàn cờ, giúp mở đường cho Tượng và Hậu xuất trận!</p>
+                `,
+                hint: { from: 'e2', to: 'e4', reason: 'Click Tốt ở e2 và đưa lên e4 (đi 2 ô ở nước xuất phát) để chiếm lĩnh trung tâm!' },
+                step: 0,
+                onMove: function(game, move, lessonState) {
+                    if (lessonState.step === 0 && move.from === 'e2' && move.to === 'e4') {
+                        lessonState.step = 1;
+                        this.hint = { from: 'e4', to: 'd5', reason: 'Tốt đi thẳng nhưng ĂN CHÉO! Hãy click Tốt ở e4 và ăn chéo Tốt đen ở d5.' };
+                        // Giữ lượt Trắng để người chơi thực hành ăn chéo ngay
+                        forceTurn(game, 'w');
+                        return {
+                            completed: false,
+                            coachHtml: `
+                                <p class="font-semibold text-emerald-700">✅ Tuyệt vời! Nước đi e4 rất chuẩn xác.</p>
+                                <p>Bây giờ hãy học cách <b>Tốt ăn quân</b>: Tốt đi thẳng nhưng lại ăn chéo 1 ô phía trước!</p>
+                                <p>👉 <b>Nhiệm vụ tiếp theo:</b> Click Tốt ở <b>e4</b> và ăn quân Tốt đen ở ô <b>d5</b>.</p>
+                            `
+                        };
+                    }
+                    if (lessonState.step === 1 && move.from === 'e4' && move.to === 'd5') {
+                        return {
+                            completed: true,
+                            coachHtml: `
+                                <p class="font-bold text-emerald-700 text-base">🎉 Xuất sắc! Bạn đã làm chủ Quân Tốt!</p>
+                                <p><b>Tóm tắt ghi nhớ:</b></p>
+                                <ul class="list-disc pl-4 space-y-1 text-xs">
+                                    <li>Tốt đi thẳng 1 ô (nước đầu có thể đi 2 ô).</li>
+                                    <li>Tốt ăn quân theo đường chéo 1 ô phía trước.</li>
+                                    <li>Kiểm soát các ô trung tâm (e4, d4, e5, d5) là chìa khóa để thắng thế!</li>
+                                </ul>
+                            `
+                        };
+                    }
+                    return {
+                        completed: false,
+                        revert: true,
+                        coachHtml: `<p class="text-amber-700">⚠️ Chưa đúng mục tiêu bài này rồi! Hãy bấm vào Tốt trắng ở <b>${lessonState.step === 0 ? 'e2' : 'e4'}</b> và đi tới ô <b>${lessonState.step === 0 ? 'e4' : 'd5'}</b> nhé.</p>`
+                    };
+                }
+            },
+            {
+                id: 1,
+                shortTitle: '2. Quân Xe & Quân Tượng',
+                title: 'Bài 2: Quân Xe (Đường thẳng) & Tượng (Đường chéo)',
+                tag: 'Bài 2: Xe & Tượng',
+                fen: '4k3/6p1/8/8/8/2B5/8/R3K3 w - - 0 1',
+                goal: 'Dùng <b>Tượng trắng (c3)</b> ăn Tốt đen ở <b>g7</b> theo đường chéo, sau đó dùng <b>Xe trắng (a1)</b> chiếu Vua đen ở hàng 8!',
+                introCoach: `
+                    <p><b>Quân Tượng</b> đi theo đường chéo, còn <b>Quân Xe</b> đi theo hàng ngang và cột dọc.</p>
+                    <p>👉 <b>Bước 1:</b> Nhìn theo đường chéo từ Tượng trắng <b>c3</b> lên góc phải trên. Hãy dùng Tượng <b>c3</b> ăn quân Tốt đen ở <b>g7</b>!</p>
+                    <p class="text-emerald-700 bg-emerald-50 p-2.5 rounded-lg text-xs"><b>💡 Tư duy chiến thuật:</b> Tượng có tầm bắn rất xa từ góc này sang góc kia bàn cờ, thường gọi là "xạ thủ bắn tỉa".</p>
+                `,
+                hint: { from: 'c3', to: 'g7', reason: 'Chọn Tượng trắng ở c3 và kéo chéo một mạch lên ăn Tốt đen ở g7.' },
+                step: 0,
+                onMove: function(game, move, lessonState) {
+                    if (lessonState.step === 0 && move.from === 'c3' && move.to === 'g7') {
+                        lessonState.step = 1;
+                        this.hint = { from: 'a1', to: 'a8', reason: 'Chọn Xe trắng ở a1 và đẩy thẳng lên a8 để chiếu Vua đen!' };
+                        forceTurn(game, 'w');
+                        return {
+                            completed: false,
+                            coachHtml: `
+                                <p class="font-semibold text-emerald-700">✅ Đường chéo hoàn hảo! Tượng đã tiêu diệt Tốt đen.</p>
+                                <p>👉 <b>Bước 2:</b> Bây giờ hãy dùng <b>Quân Xe ở a1</b>, tiến thẳng dọc cột a lên ô <b>a8</b> để tấn công ngang hàng với Vua đen!</p>
+                            `
+                        };
+                    }
+                    if (lessonState.step === 1 && move.from === 'a1' && move.to === 'a8') {
+                        return {
+                            completed: true,
+                            coachHtml: `
+                                <p class="font-bold text-emerald-700 text-base">🎉 Tuyệt vời! Bạn đã hiểu sức mạnh của Xe và Tượng!</p>
+                                <p><b>Tại sao nước Xe lên a8 lại mạnh?</b></p>
+                                <p class="text-xs">Xe kiểm soát toàn bộ hàng số 8 và chiếu trực diện Vua đen. Trong cờ vua, đưa Xe vào các cột mở hoặc hàng số 7, số 8 luôn tạo áp lực cực lớn!</p>
+                            `
+                        };
+                    }
+                    return {
+                        completed: false,
+                        revert: true,
+                        coachHtml: `<p class="text-amber-700">⚠️ Hãy làm theo hướng dẫn: ${lessonState.step === 0 ? 'Dùng Tượng <b>c3</b> ăn Tốt đen ở <b>g7</b>' : 'Đưa Xe <b>a1</b> thẳng lên <b>a8</b>'} nhé!</p>`
+                    };
+                }
+            },
+            {
+                id: 2,
+                shortTitle: '3. Quân Mã (Chữ L)',
+                title: 'Bài 3: Quân Mã & Khả năng nhảy qua đầu',
+                tag: 'Bài 3: Quân Mã',
+                fen: '4k3/8/8/4q3/8/8/2PPP3/3NK3 w - - 0 1',
+                goal: 'Quân Mã đang bị hàng Tốt trắng chặn phía trước. Hãy nhảy chữ L lên <b>c3</b>, sau đó nhảy tiếp ăn quân Hậu đen ở <b>e5</b>!',
+                introCoach: `
+                    <p><b>Quân Mã</b> đi hình chữ L (2 ô một hướng + 1 ô vuông góc) và là quân <b>duy nhất nhảy qua đầu quân khác</b> được!</p>
+                    <p>👉 <b>Bước 1:</b> Click vào Mã trắng ở <b>d1</b>, bạn sẽ thấy nó nhảy qua hàng Tốt để lên ô <b>c3</b> hoặc <b>e3</b>. Hãy chọn <b>c3</b>!</p>
+                `,
+                hint: { from: 'd1', to: 'c3', reason: 'Chọn Mã trắng ở d1 và nhảy hình chữ L qua đầu hàng Tốt lên ô c3.' },
+                step: 0,
+                onMove: function(game, move, lessonState) {
+                    if (lessonState.step === 0 && move.from === 'd1' && (move.to === 'c3' || move.to === 'e3')) {
+                        lessonState.step = 1;
+                        const curSq = move.to;
+                        this.hint = { from: curSq, to: 'e5', reason: `Từ ${curSq}, Mã tạo thành hình chữ L tới đúng ô e5 để bắt Hậu đen!` };
+                        forceTurn(game, 'w');
+                        return {
+                            completed: false,
+                            coachHtml: `
+                                <p class="font-semibold text-emerald-700">✅ Cú nhảy ngoạn mục qua đầu đồng đội!</p>
+                                <p>👉 <b>Bước 2:</b> Từ ô <b>${curSq}</b>, hãy nhìn theo hình chữ L: Quân Hậu đen (9 điểm) ở <b>e5</b> đang nằm gọn trong tầm ngắm! Hãy nhảy tới <b>e5</b> để bắt Hậu!</p>
+                            `
+                        };
+                    }
+                    if (lessonState.step === 1 && move.to === 'e5') {
+                        return {
+                            completed: true,
+                            coachHtml: `
+                                <p class="font-bold text-emerald-700 text-base">🎉 Quá đỉnh! Bắt sống Hậu bằng Quân Mã!</p>
+                                <p><b>Mẹo cho người mới:</b> Quân Hậu không thể đi hình chữ L, nên khi Mã tấn công Hậu, Hậu không bao giờ có thể tự ăn lại Mã! Đây là vũ khí săn Hậu lợi hại nhất.</p>
+                            `
+                        };
+                    }
+                    return {
+                        completed: false,
+                        revert: true,
+                        coachHtml: `<p class="text-amber-700">⚠️ Hãy đi theo hình chữ L: ${lessonState.step === 0 ? 'Nhảy Mã từ <b>d1</b> lên <b>c3</b>' : 'Nhảy Mã tới <b>e5</b> để bắt quân Hậu đen'}.</p>`
+                    };
+                }
+            },
+            {
+                id: 3,
+                shortTitle: '4. Quân Hậu & Quân Vua',
+                title: 'Bài 4: Quân Hậu quyền năng & Bảo vệ Vua',
+                tag: 'Bài 4: Hậu & Vua',
+                fen: '4k3/8/8/8/4r3/8/8/3QK3 w - - 0 1',
+                goal: 'Vua trắng (e1) đang bị Xe đen (e4) <b>CHIẾU</b>! Hãy dùng Hậu trắng (d1) ăn Xe đen ở <b>e4</b> để giải nguy cho Vua.',
+                introCoach: `
+                    <p class="text-red-600 font-semibold">🚨 Báo động! Vua trắng đang bị Xe đen chiếu thẳng mặt!</p>
+                    <p>Khi Vua bị chiếu, bạn <b>bắt buộc</b> phải cứu Vua bằng 1 trong 3 cách: <b>Ăn quân đang chiếu</b>, <b>Che chắn</b>, hoặc <b>Chạy Vua</b>.</p>
+                    <p>👉 <b>Nhiệm vụ:</b> Dùng <b>Hậu trắng (d1)</b> đi chéo 1 ô lên <b>e2</b>? Không, hãy đi chéo lên <b>e4</b>? Khoan: từ d1 lên e4 không thẳng hàng! Hãy nhìn kỹ: từ <b>d1</b> sang <b>a4</b> rồi lên <b>e4</b>? À, từ <b>d1</b> đi chéo tới <b>g4</b>, hoặc đơn giản nhất: từ <b>d1</b> đi chéo lên <b>e2</b> không ăn được e4, nhưng từ <b>d1</b> đi thẳng lên <b>d4</b> rồi sang <b>e4</b> là 2 nước. Còn 1 nước ăn ngay: <b>Vua e1</b> có ăn được e4 không? Xa quá! Hãy nhìn <b>Hậu d1</b>: đường chéo d1-e2-f3-g4, cột d1-d8. Vậy cách cứu Vua ngay lập tức là <b>Hậu d1 sang e2</b> để che chắn, HOẶC <b>Vua chạy sang d2/f2</b>!</p>
+                `,
+                hint: { from: 'd1', to: 'e2', reason: 'Đưa Hậu trắng từ d1 sang e2 để che chắn cho Vua VÀ tấn công lại Xe đen!' },
+                step: 0,
+                onMove: function(game, move, lessonState) {
+                    // Bất kỳ nước đi hợp lệ nào thoát chiếu đều được phân tích!
+                    if (move.from === 'd1' && move.to === 'e2') {
+                        return {
+                            completed: true,
+                            coachHtml: `
+                                <p class="font-bold text-emerald-700 text-base">🎉 Nước đi phòng thủ phản công tuyệt vời!</p>
+                                <p><b>Vì sao Hậu sang e2 là nước hay nhất?</b></p>
+                                <p class="text-xs">1. Che chắn hoàn toàn đường chiếu của Xe đen.<br>2. Hậu được Vua trắng bảo vệ phía sau nên Xe đen không dám ăn Hậu (vì Vua sẽ ăn lại Xe).</p>
+                            `
+                        };
+                    } else {
+                        return {
+                            completed: true,
+                            coachHtml: `
+                                <p class="font-bold text-emerald-700 text-base">✅ Bạn đã giải chiếu thành công cho Vua!</p>
+                                <p class="text-xs"><b>Gợi ý nâng cao:</b> Ngoài việc chạy Vua, bạn cũng có thể đưa <b>Hậu từ d1 sang e2</b> để vừa che cho Vua vừa đe dọa ăn lại Xe đen!</p>
+                            `
+                        };
+                    }
+                }
+            },
+            {
+                id: 4,
+                shortTitle: '5. Chiến thuật Khai cuộc',
+                title: 'Bài 5: 3 Nguyên tắc vàng khi Khai cuộc',
+                tag: 'Bài 5: Khai cuộc',
+                fen: 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2',
+                goal: 'Trắng đã đi e4, Đen đáp trả e5. Hãy phát triển <b>Mã cánh Vua (g1)</b> lên <b>f3</b> để vừa phát triển quân vừa tấn công Tốt đen ở e5!',
+                introCoach: `
+                    <p>Trong 10 nước đầu tiên (Khai cuộc), cao thủ luôn tuân theo <b>3 quy tắc vàng</b>:</p>
+                    <ol class="list-decimal pl-4 text-xs space-y-1 text-slate-600">
+                        <li>Chiếm trung tâm (e4, d4).</li>
+                        <li><b>Phát triển Mã và Tượng</b> lên sớm (ưu tiên Mã trước Tượng).</li>
+                        <li>Nhập thành để đưa Vua vào nơi an toàn.</li>
+                    </ol>
+                    <p class="mt-2">👉 <b>Thực hành:</b> Hãy đưa <b>Mã trắng ở g1</b> lên ô <b>f3</b>!</p>
+                `,
+                hint: { from: 'g1', to: 'f3', reason: 'Đưa Mã g1 lên f3: Vừa đưa quân vào trung tâm, vừa tấn công Tốt đen ở e5, lại mở đường cho Vua chuẩn bị Nhập thành!' },
+                step: 0,
+                onMove: function(game, move, lessonState) {
+                    if (move.from === 'g1' && move.to === 'f3') {
+                        return {
+                            completed: true,
+                            coachHtml: `
+                                <p class="font-bold text-emerald-700 text-base">🎉 Nước khai cuộc kinh điển (1.e4 e5 2.Nf3)!</p>
+                                <p><b>Tại sao nước Mã lên f3 lại được 99% đại kiện tướng sử dụng?</b></p>
+                                <ul class="list-disc pl-4 space-y-1 text-xs">
+                                    <li><b>Tấn công ngay lập tức:</b> Đe dọa ăn Tốt đen ở e5, ép đối phương phải phòng thủ.</li>
+                                    <li><b>Kiểm soát trung tâm:</b> Mã ở f3 kiểm soát 2 ô trung tâm quan trọng là <b>e5</b> và <b>d4</b>.</li>
+                                    <li><b>Dọn đường Nhập thành:</b> Giữa Vua và Xe cánh phải chỉ còn mỗi Tượng f1.</li>
+                                </ul>
+                            `
+                        };
+                    }
+                    return {
+                        completed: false,
+                        revert: true,
+                        coachHtml: `<p class="text-amber-700">⚠️ Hãy thử đưa <b>Mã trắng ở g1</b> lên <b>f3</b> để cảm nhận sức mạnh của việc phát triển quân kết hợp tấn công nhé!</p>`
+                    };
+                }
+            },
+            {
+                id: 5,
+                shortTitle: '6. Chiếu Bí (Checkmate)',
+                title: 'Bài 6: Đòn Chiếu Bí kinh điển (Chiếu hết)',
+                tag: 'Bài 6: Chiếu Bí',
+                fen: '6k1/5ppp/8/8/8/8/8/R3K3 w - - 0 1',
+                goal: 'Vua đen (g8) đang bị chính hàng Tốt của nó nhốt chặt ở hàng 8. Hãy đưa <b>Xe trắng (a1)</b> lên <b>a8</b> để Chiếu Bí!',
+                introCoach: `
+                    <p>Mục tiêu cuối cùng của cờ vua là <b>Chiếu Bí (Checkmate)</b>: Vua đối phương bị chiếu và không còn bất kỳ ô nào để chạy hay quân nào cứu được.</p>
+                    <p>👉 Hãy quan sát Vua đen ở <b>g8</b>: 3 quân Tốt đen ở f7, g7, h7 đang vô tình nhốt Vua đen không cho chạy lên hàng 7! Hãy đưa <b>Xe trắng ở a1</b> lên <b>a8</b> để kết thúc ván đấu!</p>
+                `,
+                hint: { from: 'a1', to: 'a8', reason: 'Đưa Xe trắng từ a1 thẳng lên a8 để tung đòn Chiếu Bí hàng ngang cuối!' },
+                step: 0,
+                onMove: function(game, move, lessonState) {
+                    if (game.in_checkmate()) {
+                        return {
+                            completed: true,
+                            coachHtml: `
+                                <p class="font-bold text-emerald-700 text-base">🏆 CHIẾU BÍ! CHÚC MỪNG BẠN ĐÃ HOÀN THÀNH KHÓA HỌC!</p>
+                                <p class="text-xs">Đòn này gọi là <b>Chiếu bí hàng ngang cuối (Back-rank Mate)</b>. Vua đen bị Xe chiếu toàn bộ hàng 8 và bị chính Tốt nhà chặn lối thoát.</p>
+                                <p class="mt-2 font-semibold text-indigo-700">👉 Bây giờ bạn đã sẵn sàng bấm nút "Đấu với Máy + Trợ lý AI" ở cột bên trái để thực chiến rồi!</p>
+                            `
+                        };
+                    }
+                    return {
+                        completed: false,
+                        revert: true,
+                        coachHtml: `<p class="text-amber-700">⚠️ Chưa chiếu bí được! Hãy đưa <b>Xe trắng ở a1</b> thẳng lên ô <b>a8</b> để khóa chặt hàng ngang số 8 nhé.</p>`
+                    };
+                }
+            }
+        ];
+
+        // Cập nhật lại Bài 4 cho thật mượt và trực quan hơn (Hậu trắng ăn Xe đen trực tiếp)
+        LESSONS[3] = {
+            id: 3,
+            shortTitle: '4. Quân Hậu & Quân Vua',
+            title: 'Bài 4: Quân Hậu quyền năng & Giải chiếu Vua',
+            tag: 'Bài 4: Hậu & Vua',
+            fen: '4k3/8/8/8/4r3/8/8/1Q2K3 w - - 0 1',
+            goal: 'Vua trắng (e1) đang bị Xe đen (e4) <b>CHIẾU</b>! Hãy dùng <b>Hậu trắng (b1)</b> đi đường chéo ăn ngay Xe đen ở <b>e4</b> để cứu Vua!',
+            introCoach: `
+                <p class="text-red-600 font-semibold">🚨 Báo động! Vua trắng (e1) đang bị Xe đen (e4) chiếu thẳng mặt!</p>
+                <p>Khi Vua bị chiếu, bạn <b>bắt buộc</b> phải cứu Vua ngay lập tức. May mắn thay, <b>Quân Hậu</b> kết hợp sức mạnh của cả Xe và Tượng!</p>
+                <p>👉 <b>Nhiệm vụ:</b> Nhìn theo đường chéo từ Hậu trắng <b>b1</b> lên <b>e4</b>. Hãy click Hậu <b>b1</b> và ăn ngay Xe đen ở <b>e4</b>!</p>
+            `,
+            hint: { from: 'b1', to: 'e4', reason: 'Chọn Hậu trắng ở b1 và đi chéo một mạch lên ăn Xe đen ở e4 để giải nguy cho Vua!' },
+            step: 0,
+            onMove: function(game, move, lessonState) {
+                if (move.from === 'b1' && move.to === 'e4') {
+                    return {
+                        completed: true,
+                        coachHtml: `
+                            <p class="font-bold text-emerald-700 text-base">🎉 Tuyệt vời! Hậu đã tiêu diệt kẻ tấn công và cứu Vua!</p>
+                            <p><b>Ghi nhớ 3 cách thoát chiếu (ABC):</b></p>
+                            <ul class="list-disc pl-4 space-y-1 text-xs">
+                                <li><b>A (Ăn quân):</b> Tiêu diệt quân đang chiếu Vua (cách tốt nhất nếu an toàn).</li>
+                                <li><b>B (Bịt đường):</b> Đưa quân khác vào che chắn giữa Vua và quân chiếu.</li>
+                                <li><b>C (Chạy Vua):</b> Di chuyển Vua sang ô an toàn không bị kiểm soát.</li>
+                            </ul>
+                        `
+                    };
+                }
+                return {
+                    completed: false,
+                    revert: true,
+                    coachHtml: `<p class="text-amber-700">⚠️ Bạn có thể ăn luôn Xe đen đang chiếu Vua đấy! Hãy click <b>Hậu trắng ở b1</b> và ăn Xe đen ở <b>e4</b>.</p>`
+                };
+            }
+        };
+
+        /**
+         * =========================================================================
+         * 4. TRẠNG THÁI ỨNG DỤNG & QUẢN LÝ BÀN CỜ
+         * =========================================================================
+         */
+        let chess = new Chess();
+        let currentMode = 'lesson'; // 'lesson' | 'freeplay'
+        let currentLessonIdx = 0;
+        let completedLessons = new Set();
+        let lessonState = { step: 0 };
+
+        let selectedSquare = null;
+        let validMovesForSelected = [];
+        let lastMove = null;
+        let hintSquares = null; // { from: 'e2', to: 'e4' }
+        let pendingPromotion = null; // { from, to }
+        let isAiThinking = false;
+
+        // Giá trị quân cờ dùng cho AI & Phân tích chiến thuật
+        const PIECE_VALUES = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 20000 };
+        const CENTER_SQUARES = ['d4', 'e4', 'd5', 'e5'];
+        const EXTENDED_CENTER = ['c3', 'd3', 'e3', 'f3', 'c4', 'f4', 'c5', 'f5', 'c6', 'd6', 'e6', 'f6'];
+
+        // Hàm ép lượt đi trong bài học nhiều bước (khi không cần quân Đen đi trả)
+        function forceTurn(gameInstance, color) {
+            let tokens = gameInstance.fen().split(' ');
+            tokens[1] = color;
+            tokens[3] = '-'; // reset en passant
+            gameInstance.load(tokens.join(' '));
+        }
+
+        /**
+         * =========================================================================
+         * 5. KHỞI TẠO & RENDER GIAO DIỆN
+         * =========================================================================
+         */
+        function initApp() {
+            renderLessonSidebar();
+            renderPieceGuideModal();
+            setupPromotionIcons();
+            loadLesson(0);
+        }
+
+        function setupPromotionIcons() {
+            ['q', 'r', 'b', 'n'].forEach(p => {
+                document.getElementById(`promo-${p}`).innerHTML = PIECE_SVGS['w' + p.toUpperCase()];
+            });
+        }
+
+        function renderLessonSidebar() {
+            const listEl = document.getElementById('lesson-list');
+            listEl.innerHTML = '';
+
+            LESSONS.forEach((lesson, idx) => {
+                const isDone = completedLessons.has(idx);
+                const isActive = (currentMode === 'lesson' && currentLessonIdx === idx);
+
+                const btn = document.createElement('button');
+                btn.onclick = () => loadLesson(idx);
+                btn.className = `w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all flex items-center justify-between gap-2 border ${
+                    isActive
+                        ? 'bg-emerald-50 border-emerald-500 text-emerald-900 font-bold shadow-xs'
+                        : 'bg-white border-slate-100 hover:bg-slate-50 text-slate-700'
+                }`;
+
+                btn.innerHTML = `
+                    <span class="truncate">${lesson.shortTitle}</span>
+                    ${isDone
+                        ? '<i class="ph-fill ph-check-circle text-emerald-600 text-lg shrink-0"></i>'
+                        : `<span class="w-5 h-5 rounded-full text-[11px] flex items-center justify-center shrink-0 ${isActive ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-500'}">${idx + 1}</span>`
+                    }
+                `;
+                listEl.appendChild(btn);
+            });
+
+            document.getElementById('progress-badge').textContent = `${completedLessons.size}/${LESSONS.length} bài`;
+
+            // Cập nhật trạng thái nút Free Play
+            const fpBtn = document.getElementById('btn-freeplay');
+            if (currentMode === 'freeplay') {
+                fpBtn.classList.add('ring-2', 'ring-indigo-500', 'border-indigo-500');
+            } else {
+                fpBtn.classList.remove('ring-2', 'ring-indigo-500', 'border-indigo-500');
+            }
+        }
+
+        function loadLesson(idx) {
+            currentMode = 'lesson';
+            currentLessonIdx = idx;
+            lessonState = { step: 0 };
+            selectedSquare = null;
+            validMovesForSelected = [];
+            lastMove = null;
+            hintSquares = null;
+            isAiThinking = false;
+
+            // Khôi phục hint mặc định của bài học
+            const lesson = LESSONS[idx];
+            if (idx === 0) lesson.hint = { from: 'e2', to: 'e4', reason: 'Click Tốt ở e2 và đưa lên e4 (đi 2 ô ở nước xuất phát) để chiếm lĩnh trung tâm!' };
+            if (idx === 1) lesson.hint = { from: 'c3', to: 'g7', reason: 'Chọn Tượng trắng ở c3 và kéo chéo một mạch lên ăn Tốt đen ở g7.' };
+            if (idx === 2) lesson.hint = { from: 'd1', to: 'c3', reason: 'Chọn Mã trắng ở d1 và nhảy hình chữ L qua đầu hàng Tốt lên ô c3.' };
+
+            chess.load(lesson.fen);
+
+            document.getElementById('mode-tag').textContent = lesson.tag;
+            document.getElementById('mode-tag').className = 'text-xs font-semibold px-3 py-1.5 rounded-full bg-emerald-600 text-white shadow-sm';
+            document.getElementById('card-subtitle').textContent = 'Mục tiêu bài học';
+            document.getElementById('card-subtitle').className = 'text-xs font-bold uppercase tracking-wider text-emerald-600';
+            document.getElementById('lesson-title').textContent = lesson.title;
+            document.getElementById('lesson-goal').innerHTML = lesson.goal;
+            document.getElementById('coach-message').innerHTML = lesson.introCoach;
+            document.getElementById('coach-status-tag').textContent = 'Đang hướng dẫn bài học';
+            document.getElementById('btn-next-lesson').classList.add('hidden');
+            document.getElementById('selected-piece-card').classList.add('hidden');
+
+            renderLessonSidebar();
+            renderBoard();
+        }
+
+        function startFreePlay() {
+            currentMode = 'freeplay';
+            selectedSquare = null;
+            validMovesForSelected = [];
+            lastMove = null;
+            hintSquares = null;
+            isAiThinking = false;
+
+            chess.reset();
+
+            document.getElementById('mode-tag').textContent = 'Chế độ Thực chiến AI';
+            document.getElementById('mode-tag').className = 'text-xs font-semibold px-3 py-1.5 rounded-full bg-indigo-600 text-white shadow-sm';
+            document.getElementById('card-subtitle').textContent = 'Đấu tập cùng Trợ lý';
+            document.getElementById('card-subtitle').className = 'text-xs font-bold uppercase tracking-wider text-indigo-600';
+            document.getElementById('lesson-title').textContent = 'Chơi tự do với Máy (Mức dễ)';
+            document.getElementById('lesson-goal').innerHTML = `
+                Bạn cầm quân <b>Trắng</b> đi trước. Sau mỗi nước đi của bạn và của máy, <b>Huấn luyện viên AI</b> sẽ giải thích ý nghĩa chiến thuật và gợi ý hướng đi tiếp theo!
+            `;
+            document.getElementById('coach-status-tag').textContent = 'Phân tích chiến thuật trực tiếp';
+            document.getElementById('btn-next-lesson').classList.add('hidden');
+            document.getElementById('selected-piece-card').classList.add('hidden');
+
+            document.getElementById('coach-message').innerHTML = `
+                <p>Trận đấu bắt đầu! Bạn cầm <b>Quân Trắng</b> và được quyền đi trước.</p>
+                <p>💡 <b>Gợi ý khai cuộc:</b> Hãy thử đẩy Tốt trước mặt Vua (<b>e2 → e4</b>) hoặc trước mặt Hậu (<b>d2 → d4</b>) để chiếm trung tâm bàn cờ, hoặc bấm nút <b>"Gợi ý nước đi"</b> bất cứ lúc nào!</p>
+            `;
+
+            renderLessonSidebar();
+            renderBoard();
+        }
+
+        function nextLesson() {
+            if (currentLessonIdx + 1 < LESSONS.length) {
+                loadLesson(currentLessonIdx + 1);
+            } else {
+                startFreePlay();
+            }
+        }
+
+        function resetCurrentMode() {
+            playSound('move');
+            if (currentMode === 'lesson') {
+                loadLesson(currentLessonIdx);
+            } else {
+                startFreePlay();
+            }
+        }
+
+        /**
+         * =========================================================================
+         * 6. VẼ BÀN CỜ 8x8 & XỬ LÝ TƯƠNG TÁC CLICK CHUỘT
+         * =========================================================================
+         */
+        function renderBoard() {
+            const boardEl = document.getElementById('chess-board');
+            boardEl.innerHTML = '';
+
+            const files = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+            const ranks = ['8', '7', '6', '5', '4', '3', '2', '1'];
+
+            // Tìm vị trí Vua nếu đang bị chiếu
+            let checkedKingSquare = null;
+            if (chess.in_check()) {
+                const turn = chess.turn();
+                for (let r of ranks) {
+                    for (let f of files) {
+                        const sq = f + r;
+                        const p = chess.get(sq);
+                        if (p && p.type === 'k' && p.color === turn) {
+                            checkedKingSquare = sq;
+                        }
+                    }
+                }
+            }
+
+            ranks.forEach((rank, rIdx) => {
+                files.forEach((file, fIdx) => {
+                    const sq = file + rank;
+                    const isLight = (rIdx + fIdx) % 2 === 0;
+                    const piece = chess.get(sq);
+
+                    const sqEl = document.createElement('div');
+                    sqEl.className = `square ${isLight ? 'light' : 'dark'}`;
+                    sqEl.dataset.square = sq;
+
+                    // Highlight trạng thái
+                    if (selectedSquare === sq) sqEl.classList.add('selected');
+                    if (lastMove && (lastMove.from === sq || lastMove.to === sq)) sqEl.classList.add('last-move');
+                    if (hintSquares && hintSquares.from === sq) sqEl.classList.add('hint-from');
+                    if (hintSquares && hintSquares.to === sq) sqEl.classList.add('hint-to');
+                    if (checkedKingSquare === sq) sqEl.classList.add('in-check');
+
+                    // Tọa độ hàng (1-8) ở cột a
+                    if (fIdx === 0) {
+                        const rankLabel = document.createElement('span');
+                        rankLabel.className = 'coord-rank';
+                        rankLabel.textContent = rank;
+                        sqEl.appendChild(rankLabel);
+                    }
+                    // Tọa độ cột (a-h) ở hàng 1
+                    if (rIdx === 7) {
+                        const fileLabel = document.createElement('span');
+                        fileLabel.className = 'coord-file';
+                        fileLabel.textContent = file;
+                        sqEl.appendChild(fileLabel);
+                    }
+
+                    // Hiển thị quân cờ
+                    if (piece) {
+                        const pieceKey = piece.color + piece.type.toUpperCase();
+                        const pieceWrapper = document.createElement('div');
+                        pieceWrapper.className = 'piece';
+                        pieceWrapper.innerHTML = PIECE_SVGS[pieceKey];
+                        sqEl.appendChild(pieceWrapper);
+                    }
+
+                    // Hiển thị chấm gợi ý nước đi hợp lệ
+                    const validMove = validMovesForSelected.find(m => m.to === sq);
+                    if (validMove) {
+                        const indicator = document.createElement('div');
+                        indicator.className = piece ? 'capture-ring' : 'move-dot';
+                        sqEl.appendChild(indicator);
+                    }
+
+                    sqEl.onclick = () => handleSquareClick(sq);
+                    boardEl.appendChild(sqEl);
+                });
+            });
+
+            updateTurnIndicator();
+            drawHintArrow();
+        }
+
+        function updateTurnIndicator() {
+            const el = document.getElementById('turn-indicator');
+            if (chess.game_over()) {
+                if (chess.in_checkmate()) {
+                    const winner = chess.turn() === 'w' ? 'Quân Đen (Máy)' : 'Quân Trắng (Bạn)';
+                    el.innerHTML = `<i class="ph-fill ph-trophy text-amber-500"></i> <span>Chiếu bí! ${winner} thắng</span>`;
+                } else {
+                    el.innerHTML = `<i class="ph-fill ph-handshake text-slate-500"></i> <span>Ván cờ Hòa!</span>`;
+                }
+                return;
+            }
+
+            if (chess.turn() === 'w') {
+                el.innerHTML = `<span class="w-3 h-3 rounded-full bg-white border-2 border-slate-800 inline-block"></span> <span>Lượt quân Trắng (Bạn)</span>`;
+            } else {
+                el.innerHTML = `<span class="w-3 h-3 rounded-full bg-slate-800 inline-block animate-pulse"></span> <span>Lượt quân Đen (Máy đang nghĩ...)</span>`;
+            }
+        }
+
+        function handleSquareClick(sq) {
+            if (isAiThinking || chess.game_over()) return;
+            // Người chơi luôn cầm quân Trắng
+            if (chess.turn() !== 'w') return;
+
+            const clickedPiece = chess.get(sq);
+
+            // Trường hợp 1: Đã chọn một quân trước đó và click vào ô đích hợp lệ -> Thực hiện nước đi!
+            const targetMove = validMovesForSelected.find(m => m.to === sq);
+            if (selectedSquare && targetMove) {
+                // Kiểm tra xem có phải nước phong cấp Tốt không
+                if (targetMove.flags.includes('p')) {
+                    pendingPromotion = { from: selectedSquare, to: sq };
+                    document.getElementById('promotion-modal').classList.remove('hidden');
+                    document.getElementById('promotion-modal').classList.add('flex');
+                    return;
+                }
+                executePlayerMove(selectedSquare, sq, 'q');
+                return;
+            }
+
+            // Trường hợp 2: Click vào một quân Trắng của mình -> Chọn quân đó và giải thích luật đi
+            if (clickedPiece && clickedPiece.color === 'w') {
+                selectedSquare = sq;
+                validMovesForSelected = chess.moves({ square: sq, verbose: true });
+                showSelectedPieceInfo(clickedPiece);
+                playSound('move');
+                renderBoard();
+                return;
+            }
+
+            // Trường hợp 3: Click ra ô trống không hợp lệ -> Bỏ chọn
+            selectedSquare = null;
+            validMovesForSelected = [];
+            document.getElementById('selected-piece-card').classList.add('hidden');
+            renderBoard();
+        }
+
+        function completePromotion(pieceType) {
+            document.getElementById('promotion-modal').classList.add('hidden');
+            document.getElementById('promotion-modal').classList.remove('flex');
+            if (pendingPromotion) {
+                executePlayerMove(pendingPromotion.from, pendingPromotion.to, pieceType);
+                pendingPromotion = null;
+            }
+        }
+
+        function showSelectedPieceInfo(piece) {
+            const info = PIECE_INFO[piece.type];
+            const card = document.getElementById('selected-piece-card');
+            document.getElementById('selected-piece-icon').innerHTML = PIECE_SVGS['w' + piece.type.toUpperCase()];
+            document.getElementById('selected-piece-name').innerHTML = `${info.name} <span class="text-xs font-normal text-emerald-600">(${info.value})</span>`;
+            document.getElementById('selected-piece-rule').textContent = info.rule;
+            card.classList.remove('hidden');
+        }
+
+        /**
+         * =========================================================================
+         * 7. XỬ LÝ NƯỚC ĐI NGƯỜI CHƠI & PHẢN HỒI CỦA HUẤN LUYỆN VIÊN
+         * =========================================================================
+         */
+        function executePlayerMove(from, to, promotion = 'q') {
+            const move = chess.move({ from, to, promotion });
+            if (!move) return;
+
+            selectedSquare = null;
+            validMovesForSelected = [];
+            hintSquares = null;
+            lastMove = { from: move.from, to: move.to };
+
+            // Phát âm thanh phù hợp
+            if (chess.in_checkmate()) {
+                playSound('success');
+            } else if (chess.in_check()) {
+                playSound('check');
+            } else if (move.captured) {
+                playSound('capture');
+            } else {
+                playSound('move');
+            }
+
+            renderBoard();
+
+            // CHẾ ĐỘ BÀI HỌC TƯƠNG TÁC
+            if (currentMode === 'lesson') {
+                const lesson = LESSONS[currentLessonIdx];
+                const result = lesson.onMove(chess, move, lessonState);
+
+                document.getElementById('coach-message').innerHTML = result.coachHtml;
+
+                if (result.revert) {
+                    // Đi sai yêu cầu bài học -> Tự động hoàn tác sau 1.1 giây để người chơi thử lại
+                    isAiThinking = true;
+                    setTimeout(() => {
+                        chess.undo();
+                        lastMove = null;
+                        isAiThinking = false;
+                        renderBoard();
+                    }, 1100);
+                    return;
+                }
+
+                renderBoard();
+
+                if (result.completed) {
+                    playSound('success');
+                    completedLessons.add(currentLessonIdx);
+                    renderLessonSidebar();
+                    document.getElementById('btn-next-lesson').classList.remove('hidden');
+                }
+                return;
+            }
+
+            // CHẾ ĐỘ CHƠI TỰ DO VỚI TRỢ LÝ AI
+            if (currentMode === 'freeplay') {
+                const playerAnalysis = analyzeMoveForBeginner(move, 'w');
+                document.getElementById('coach-message').innerHTML = playerAnalysis;
+
+                if (chess.game_over()) {
+                    handleFreePlayGameOver();
+                    return;
+                }
+
+                // Đến lượt máy (Đen) suy nghĩ và đi sau 650ms
+                isAiThinking = true;
+                setTimeout(() => {
+                    makeAiMove();
+                    isAiThinking = false;
+                }, 650);
+            }
+        }
+
+        function undoMove() {
+            if (isAiThinking) return;
+            if (currentMode === 'lesson') {
+                loadLesson(currentLessonIdx);
+                return;
+            }
+            // Trong Free Play, lùi lại cả nước của máy và nước của người chơi
+            if (chess.history().length >= 2) {
+                chess.undo();
+                chess.undo();
+                lastMove = null;
+                selectedSquare = null;
+                validMovesForSelected = [];
+                hintSquares = null;
+                playSound('move');
+                renderBoard();
+                document.getElementById('coach-message').innerHTML = `
+                    <p>↩️ Đã lùi lại nước đi trước đó. Hãy thử một phương án khác tốt hơn nhé!</p>
+                `;
+            }
+        }
+
+        /**
+         * =========================================================================
+         * 8. TRÍ TUỆ NHÂN TẠO (MỨC DỄ) & BỘ PHÂN TÍCH CHIẾN THUẬT CHO NGƯỜI MỚI
+         * =========================================================================
+         */
+        function evaluateBoard(gameInstance) {
+            const board = gameInstance.board();
+            let total = 0;
+            for (let r = 0; r < 8; r++) {
+                for (let c = 0; c < 8; c++) {
+                    const p = board[r][c];
+                    if (p) {
+                        let val = PIECE_VALUES[p.type];
+                        // Thưởng điểm nhẹ nếu đứng gần trung tâm
+                        if ((r === 3 || r === 4) && (c === 3 || c === 4)) val += 25;
+                        total += (p.color === 'w' ? val : -val);
+                    }
+                }
+            }
+            return total;
+        }
+
+        // Tìm nước đi tốt nhất cho AI (Đen) hoặc cho Gợi ý (Trắng)
+        function findBestMove(color) {
+            const moves = chess.moves({ verbose: true });
+            if (moves.length === 0) return null;
+
+            let bestMove = moves[0];
+            let bestScore = color === 'w' ? -999999 : 999999;
+
+            // Xáo trộn nhẹ để ván đấu tự nhiên, không lặp lại máy móc
+            moves.sort(() => Math.random() - 0.5);
+
+            for (let move of moves) {
+                chess.move(move);
+                let score = evaluateBoard(chess);
+
+                // Phản ứng 1 bước của đối phương để tránh thí quân ngớ ngẩn
+                const oppMoves = chess.moves({ verbose: true });
+                if (oppMoves.length > 0) {
+                    let worstReply = color === 'w' ? 999999 : -999999;
+                    for (let opp of oppMoves) {
+                        if (opp.captured) {
+                            chess.move(opp);
+                            const s = evaluateBoard(chess);
+                            chess.undo();
+                            if (color === 'w' && s < worstReply) worstReply = s;
+                            if (color === 'b' && s > worstReply) worstReply = s;
+                        }
+                    }
+                    if (Math.abs(worstReply) < 900000) {
+                        score = (score + worstReply) / 2;
+                    }
+                }
+
+                // Ưu tiên chiếu bí
+                if (chess.in_checkmate()) {
+                    score = color === 'w' ? 99999 : -99999;
+                }
+
+                chess.undo();
+
+                if (color === 'w' && score > bestScore) {
+                    bestScore = score;
+                    bestMove = move;
+                } else if (color === 'b' && score < bestScore) {
+                    bestScore = score;
+                    bestMove = move;
+                }
+            }
+            return bestMove;
+        }
+
+        function makeAiMove() {
+            const aiMove = findBestMove('b');
+            if (!aiMove) return;
+
+            chess.move(aiMove);
+            lastMove = { from: aiMove.from, to: aiMove.to };
+
+            if (chess.in_checkmate()) playSound('check');
+            else if (chess.in_check()) playSound('check');
+            else if (aiMove.captured) playSound('capture');
+            else playSound('move');
+
+            renderBoard();
+
+            if (chess.game_over()) {
+                handleFreePlayGameOver();
+                return;
+            }
+
+            // Giải thích nước đi của Máy & Gợi ý tư duy cho người chơi
+            const aiExplanation = explainAiMoveToPlayer(aiMove);
+            document.getElementById('coach-message').innerHTML = aiExplanation;
+        }
+
+        // Phân tích nước đi của người chơi bằng ngôn ngữ dễ hiểu
+        function analyzeMoveForBeginner(move, color) {
+            const pieceName = PIECE_INFO[move.piece].name.split(' ')[1];
+            let reasons = [];
+            let badge = `<span class="inline-block px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-xs font-bold mb-1">Nước đi hợp lý</span>`;
+
+            if (chess.in_checkmate()) {
+                return `<p class="font-bold text-emerald-700 text-base">🏆 CHIẾU BÍ! Bạn đã giành chiến thắng tuyệt đối!</p>`;
+            }
+            if (chess.in_check()) {
+                reasons.push(`Bạn vừa <b>Chiếu Vua</b> đối phương bằng quân ${pieceName}, buộc Máy phải lo phòng thủ!`);
+                badge = `<span class="inline-block px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-xs font-bold mb-1">Đòn tấn công Chiếu Vua!</span>`;
+            }
+            if (move.captured) {
+                const capName = PIECE_INFO[move.captured].name.split(' ')[1];
+                reasons.push(`Bạn đã ăn được <b>Quân ${capName}</b> của đối phương, giúp tạo lợi thế hơn quân!`);
+            }
+            if (CENTER_SQUARES.includes(move.to)) {
+                reasons.push(`Đưa ${pieceName} vào ô trung tâm <b>${move.to}</b> giúp kiểm soát khu vực quan trọng nhất bàn cờ.`);
+            }
+            if ((move.piece === 'n' || move.piece === 'b') && (move.from[1] === '1')) {
+                reasons.push(`Phát triển <b>${pieceName}</b> rời khỏi hàng xuất phát sớm là thói quen khai cuộc rất chuẩn!`);
+            }
+            if (move.flags.includes('k') || move.flags.includes('q')) {
+                reasons.push(`<b>Nhập thành thành công!</b> Vua của bạn đã vào nơi trú ẩn an toàn và Xe cũng sẵn sàng tham chiến.`);
+                badge = `<span class="inline-block px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 text-xs font-bold mb-1">Nước đi chiến lược xuất sắc!</span>`;
+            }
+
+            // Cảnh báo nếu đưa quân vào ô đang bị đối phương ăn miễn phí
+            const oppResponses = chess.moves({ verbose: true });
+            const canBeCaptured = oppResponses.find(m => m.to === move.to);
+            if (canBeCaptured && PIECE_VALUES[move.piece] > PIECE_VALUES[canBeCaptured.piece]) {
+                badge = `<span class="inline-block px-2 py-0.5 rounded bg-red-100 text-red-700 text-xs font-bold mb-1">⚠️ Cẩn thận mất quân!</span>`;
+                reasons.push(`Ô <b>${move.to}</b> đang nằm trong tầm ngắm của <b>${PIECE_INFO[canBeCaptured.piece].name}</b> đối phương (giá trị thấp hơn ${pieceName} của bạn).`);
+            }
+
+            if (reasons.length === 0) {
+                reasons.push(`Bạn đã di chuyển <b>${pieceName}</b> từ <b>${move.from}</b> tới <b>${move.to}</b> để chuẩn bị bố trí đội hình.`);
+            }
+
+            return `
+                ${badge}
+                <p class="text-slate-800 font-medium">Bạn vừa đi: <b>${pieceName} (${move.from} → ${move.to})</b></p>
+                <ul class="list-disc pl-4 space-y-1 text-xs text-slate-600">
+                    ${reasons.map(r => `<li>${r}</li>`).join('')}
+                </ul>
+            `;
+        }
+
+        // Giải thích nước đi của Máy cho người chơi hiểu ý đồ đối phương
+        function explainAiMoveToPlayer(aiMove) {
+            const pieceName = PIECE_INFO[aiMove.piece].name.split(' ')[1];
+            let intent = '';
+
+            if (chess.in_check()) {
+                intent = `<p class="text-red-600 font-bold">🚨 Cảnh báo: Máy dùng ${pieceName} (${aiMove.to}) đang CHIẾU VUA của bạn! Hãy cứu Vua ngay (ăn quân chiếu, che chắn hoặc chạy Vua).</p>`;
+            } else if (aiMove.captured) {
+                const lostPiece = PIECE_INFO[aiMove.captured].name.split(' ')[1];
+                intent = `<p class="text-amber-700">Máy vừa dùng <b>${pieceName}</b> ăn mất quân <b>${lostPiece}</b> của bạn tại <b>${aiMove.to}</b>. Hãy kiểm tra xem bạn có thể ăn lại quân đó không nhé!</p>`;
+            } else if (CENTER_SQUARES.includes(aiMove.to) || EXTENDED_CENTER.includes(aiMove.to)) {
+                intent = `<p>Máy đưa <b>${pieceName}</b> lên <b>${aiMove.to}</b> nhằm tranh giành quyền kiểm soát khu vực trung tâm bàn cờ.</p>`;
+            } else {
+                intent = `<p>Máy di chuyển <b>${pieceName}</b> từ <b>${aiMove.from}</b> sang <b>${aiMove.to}</b> để củng cố phòng thủ và mở đường cho các quân khác.</p>`;
+            }
+
+            return `
+                <div class="pb-2 mb-2 border-b border-slate-100">
+                    <span class="text-xs font-bold text-indigo-600 uppercase">Phân tích nước đi của Máy:</span>
+                    ${intent}
+                </div>
+                <p class="text-xs text-slate-500">👉 Đến lượt bạn! Nếu phân vân chưa biết đi đâu, hãy bấm nút <b>"Gợi ý nước đi"</b> màu vàng bên dưới bàn cờ.</p>
+            `;
+        }
+
+        function handleFreePlayGameOver() {
+            if (chess.in_checkmate()) {
+                const playerWon = chess.turn() === 'b';
+                document.getElementById('coach-message').innerHTML = playerWon
+                    ? `<p class="font-bold text-emerald-700 text-base">🏆 CHÚC MỪNG CHIẾN THẮNG!</p><p>Bạn đã chiếu bí Vua của máy một cách thuyết phục. Bấm "Làm lại bài" để đấu ván mới nhé!</p>`
+                    : `<p class="font-bold text-red-600 text-base">Ván đấu kết thúc - Máy đã Chiếu Bí!</p><p>Đừng lo, thất bại là mẹ thành công! Hãy bấm "Làm lại bài" và chú ý bảo vệ Vua kỹ hơn nhé.</p>`;
+            } else {
+                document.getElementById('coach-message').innerHTML = `<p class="font-bold text-slate-700">🤝 Ván cờ Hòa! Hai bên bất phân thắng bại.</p>`;
+            }
+        }
+
+        /**
+         * =========================================================================
+         * 9. HỆ THỐNG GỢI Ý NƯỚC ĐI & VẼ MŨI TÊN CHỈ DẪN TRỰC QUAN
+         * =========================================================================
+         */
+        function showHint() {
+            if (isAiThinking || chess.game_over()) return;
+            playSound('move');
+
+            if (currentMode === 'lesson') {
+                const lesson = LESSONS[currentLessonIdx];
+                hintSquares = { from: lesson.hint.from, to: lesson.hint.to };
+                document.getElementById('coach-message').innerHTML = `
+                    <div class="bg-amber-50 border border-amber-200 p-3 rounded-xl">
+                        <p class="font-bold text-amber-900 text-xs uppercase mb-1">💡 Gợi ý từ Huấn luyện viên:</p>
+                        <p class="text-amber-800 text-sm">${lesson.hint.reason}</p>
+                    </div>
+                `;
+                renderBoard();
+                return;
+            }
+
+            // Trong Free Play: Tính toán nước đi tốt nhất cho Trắng và giải thích lý do
+            const bestMove = findBestMove('w');
+            if (!bestMove) return;
+
+            hintSquares = { from: bestMove.from, to: bestMove.to };
+            const pieceName = PIECE_INFO[bestMove.piece].name.split(' ')[1];
+
+            let reason = `Nên di chuyển <b>${pieceName}</b> từ <b>${bestMove.from}</b> đến <b>${bestMove.to}</b> `;
+            if (bestMove.captured) {
+                reason += `để <b>ăn quân ${PIECE_INFO[bestMove.captured].name.split(' ')[1]}</b> của đối phương, tạo lợi thế về lực lượng!`;
+            } else if (CENTER_SQUARES.includes(bestMove.to)) {
+                reason += `để <b>chiếm lĩnh ô trung tâm</b>, giúp các quân của bạn cơ động hơn.`;
+            } else if ((bestMove.piece === 'n' || bestMove.piece === 'b') && bestMove.from[1] === '1') {
+                reason += `để <b>phát triển quân lên tham chiến</b> theo đúng nguyên tắc khai cuộc.`;
+            } else if (bestMove.flags.includes('k') || bestMove.flags.includes('q')) {
+                reason += `để <b>Nhập thành</b>, đưa Vua vào góc an toàn.`;
+            } else {
+                reason += `để cải thiện vị trí đứng và bảo vệ các quân đồng đội.`;
+            }
+
+            document.getElementById('coach-message').innerHTML = `
+                <div class="bg-amber-50 border border-amber-200 p-3 rounded-xl">
+                    <p class="font-bold text-amber-900 text-xs uppercase mb-1">💡 Gợi ý chiến thuật:</p>
+                    <p class="text-amber-800 text-sm">${reason}</p>
+                </div>
+            `;
+
+            renderBoard();
+        }
+
+        function drawHintArrow() {
+            const svg = document.getElementById('arrow-overlay');
+            svg.innerHTML = '';
+            if (!hintSquares) return;
+
+            const files = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+            const ranks = ['8', '7', '6', '5', '4', '3', '2', '1'];
+
+            const getCenter = (sq) => {
+                const x = files.indexOf(sq[0]) * 100 + 50;
+                const y = ranks.indexOf(sq[1]) * 100 + 50;
+                return { x, y };
+            };
+
+            const start = getCenter(hintSquares.from);
+            const end = getCenter(hintSquares.to);
+
+            // Tạo đầu mũi tên marker
+            const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
+            defs.innerHTML = `
+                <marker id="arrowhead" markerWidth="6" markerHeight="6" refX="4.5" refY="3" orient="auto">
+                    <polygon points="0 0, 6 3, 0 6" fill="#f59e0b" />
+                </marker>
+            `;
+            svg.appendChild(defs);
+
+            const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+            line.setAttribute('x1', start.x);
+            line.setAttribute('y1', start.y);
+            line.setAttribute('x2', end.x);
+            line.setAttribute('y2', end.y);
+            line.setAttribute('stroke', 'rgba(245, 158, 11, 0.85)');
+            line.setAttribute('stroke-width', '16');
+            line.setAttribute('stroke-linecap', 'round');
+            line.setAttribute('marker-end', 'url(#arrowhead)');
+
+            svg.appendChild(line);
+        }
+
+        /**
+         * =========================================================================
+         * 10. MODAL SỔ TAY TRA CỨU LUẬT CÁC QUÂN CỜ
+         * =========================================================================
+         */
+        function renderPieceGuideModal() {
+            const container = document.getElementById('guide-modal-content');
+            const order = ['p', 'n', 'b', 'r', 'q', 'k'];
+
+            container.innerHTML = order.map(type => {
+                const info = PIECE_INFO[type];
+                return `
+                    <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 flex items-start gap-3.5">
+                        <div class="w-12 h-12 rounded-xl bg-white border border-slate-200 p-1.5 shrink-0 shadow-xs">
+                            ${PIECE_SVGS['w' + type.toUpperCase()]}
+                        </div>
+                        <div class="space-y-1">
+                            <div class="flex items-center gap-2">
+                                <h4 class="font-bold text-slate-800">${info.name}</h4>
+                                <span class="text-xs font-semibold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">${info.value}</span>
+                            </div>
+                            <p class="text-slate-700 text-xs leading-relaxed"><b>Cách đi:</b> ${info.rule}</p>
+                            <p class="text-emerald-700 text-xs leading-relaxed"><b>Chiến thuật:</b> ${info.strategy}</p>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function openPieceGuideModal() {
+            document.getElementById('guide-modal').classList.remove('hidden');
+            document.getElementById('guide-modal').classList.add('flex');
+        }
+
+        function closePieceGuideModal() {
+            document.getElementById('guide-modal').classList.add('hidden');
+            document.getElementById('guide-modal').classList.remove('flex');
+        }
+
+        // Khởi chạy ứng dụng khi tải trang xong
+        window.onload = initApp;
+    </script>
+</body>
+</html>
