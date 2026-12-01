@@ -1935,6 +1935,11 @@
 
             container.innerHTML = piecesHtml + specialRulesHtml;
         }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
         function playSound(type) {
             if (!soundEnabled) return;
             try {
